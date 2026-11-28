@@ -1,0 +1,112 @@
+import { createServerClient } from "@supabase/ssr"
+import { NextResponse, type NextRequest } from "next/server"
+
+import { getSupabasePublicEnv } from "@/lib/env"
+
+export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname
+
+  if (pathname === "/admin/login" || pathname === "/admin/auth/callback") {
+    return NextResponse.next()
+  }
+
+  const isPasswordResetUpdate =
+    pathname === "/admin/reset-password" &&
+    request.nextUrl.searchParams.get("mode") === "update"
+
+  if (pathname === "/admin/reset-password" && !isPasswordResetUpdate) {
+    return NextResponse.next()
+  }
+
+  const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY } =
+    getSupabasePublicEnv()
+  let response = NextResponse.next({ request })
+  const supabase = createServerClient(
+    NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll()
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => {
+            request.cookies.set(name, value)
+          })
+          response = NextResponse.next({ request })
+          cookiesToSet.forEach(({ name, value, options }) => {
+            response.cookies.set(name, value, options)
+          })
+        },
+      },
+    }
+  )
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+
+  if (!session) {
+    if (isPasswordResetUpdate) {
+      return response
+    }
+    return NextResponse.redirect(new URL("/admin/login", request.url))
+  }
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser()
+
+  if (userError) {
+    console.error("Failed to verify admin session in proxy", userError)
+    throw new Error("Unable to verify the admin session.")
+  }
+
+  if (!user) {
+    if (isPasswordResetUpdate) {
+      return response
+    }
+    return NextResponse.redirect(new URL("/admin/login", request.url))
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("role, is_active")
+    .eq("id", user.id)
+    .maybeSingle()
+
+  if (profileError) {
+    console.error("Failed to load admin profile in proxy", profileError)
+    throw new Error("Unable to load the admin profile.")
+  }
+
+  if (!profile || !profile.is_active) {
+    if (isPasswordResetUpdate) {
+      return response
+    }
+    const redirectResponse = NextResponse.redirect(
+      new URL("/admin/login", request.url)
+    )
+    response.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie)
+    })
+    return redirectResponse
+  }
+
+  if (
+    (pathname === "/admin/pengguna" ||
+      pathname.startsWith("/admin/pengguna/") ||
+      pathname === "/admin/profil-company" ||
+      pathname.startsWith("/admin/profil-company/")) &&
+    profile.role !== "super_admin"
+  ) {
+    return NextResponse.redirect(new URL("/admin/forbidden", request.url))
+  }
+
+  return response
+}
+
+export const config = {
+  matcher: ["/admin/:path*"],
+}

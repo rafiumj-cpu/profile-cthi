@@ -1,0 +1,347 @@
+"use client"
+
+import Link from "next/link"
+import { useActionState, useState } from "react"
+
+import {
+  saveArticle,
+  type ArticleActionState,
+} from "@/app/admin/(protected)/artikel/actions"
+import {
+  ArticleEditor,
+  type ArticleEditorContent,
+} from "@/components/article-editor"
+import { Button } from "@/components/ui/button"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { DialogClose } from "@/components/ui/dialog"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+
+export type ArticleFormCategory = { id: string; name: string }
+export type ArticleFormTag = { id: string; name: string }
+export type ArticleFormProduct = { id: string; name: string }
+
+export type ArticleFormValue = {
+  id: string
+  title: string
+  slug: string
+  excerpt: string
+  content: ArticleEditorContent
+  cover_url: string | null
+  category_id: string | null
+  status: "draft" | "published" | "archived"
+  published_at: string | null
+  meta_title: string
+  meta_description: string
+  tagIds: string[]
+  productIds: string[]
+}
+
+const emptyDocument: ArticleEditorContent = {
+  type: "doc",
+  content: [{ type: "paragraph" }],
+}
+
+export function ArticleForm({
+  article,
+  categories,
+  tags,
+  products,
+  dialogMode = false,
+}: {
+  article?: ArticleFormValue
+  categories: ArticleFormCategory[]
+  tags: ArticleFormTag[]
+  products: ArticleFormProduct[]
+  dialogMode?: boolean
+}) {
+  const [state, formAction, pending] = useActionState<
+    ArticleActionState,
+    FormData
+  >(saveArticle, {})
+  const [content, setContent] = useState<ArticleEditorContent>(
+    article?.content ?? emptyDocument
+  )
+  const [categoryId, setCategoryId] = useState(article?.category_id ?? "")
+  const [status, setStatus] = useState(article?.status ?? "draft")
+  const [selectedTags, setSelectedTags] = useState(
+    () => new Set(article?.tagIds ?? [])
+  )
+  const [selectedProducts, setSelectedProducts] = useState(
+    () => new Set(article?.productIds ?? [])
+  )
+
+  function toggleTag(tagId: string) {
+    setSelectedTags((current) => {
+      const next = new Set(current)
+      if (next.has(tagId)) {
+        next.delete(tagId)
+      } else {
+        next.add(tagId)
+      }
+      return next
+    })
+  }
+
+  function toggleProduct(productId: string) {
+    setSelectedProducts((current) => {
+      const next = new Set(current)
+      if (next.has(productId)) {
+        next.delete(productId)
+      } else {
+        next.add(productId)
+      }
+      return next
+    })
+  }
+
+  return (
+    <form action={formAction} className="space-y-8">
+      <input name="articleId" type="hidden" value={article?.id ?? ""} />
+      <input name="content" type="hidden" value={JSON.stringify(content)} />
+      {[...selectedTags].map((tagId) => (
+        <input key={tagId} name="tagIds" type="hidden" value={tagId} />
+      ))}
+      {[...selectedProducts].map((productId) => (
+        <input
+          key={productId}
+          name="productIds"
+          type="hidden"
+          value={productId}
+        />
+      ))}
+
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="space-y-6">
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="title">Judul</FieldLabel>
+              <Input
+                autoFocus={!article}
+                defaultValue={article?.title ?? ""}
+                id="title"
+                maxLength={200}
+                name="title"
+                required
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="slug">Slug</FieldLabel>
+              <Input
+                defaultValue={article?.slug ?? ""}
+                id="slug"
+                name="slug"
+                placeholder="otomatis-dari-judul"
+              />
+              <p className="text-xs text-muted-foreground">
+                Isi slug yang ingin dipakai, atau kosongkan agar dibuat dari
+                judul.
+              </p>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="excerpt">Ringkasan</FieldLabel>
+              <Textarea
+                defaultValue={article?.excerpt ?? ""}
+                id="excerpt"
+                maxLength={500}
+                name="excerpt"
+                rows={3}
+              />
+            </Field>
+          </FieldGroup>
+
+          <Field>
+            <FieldLabel>Konten artikel</FieldLabel>
+            <ArticleEditor
+              initialContent={article?.content ?? emptyDocument}
+              onChange={setContent}
+            />
+          </Field>
+        </div>
+
+        <aside className="space-y-6">
+          <section className="space-y-4 rounded-xl border bg-card p-4">
+            <h2 className="font-heading font-semibold">Publikasi</h2>
+            <Field>
+              <FieldLabel>Status</FieldLabel>
+              <Select
+                onValueChange={(value) => {
+                  if (
+                    value === "draft" ||
+                    value === "published" ||
+                    value === "archived"
+                  ) {
+                    setStatus(value)
+                  }
+                }}
+                value={status}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="published">Published</SelectItem>
+                  <SelectItem value="archived">Archived</SelectItem>
+                </SelectContent>
+              </Select>
+              <input name="status" type="hidden" value={status} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="categoryId">Kategori</FieldLabel>
+              <Select
+                onValueChange={(value) =>
+                  setCategoryId(value === "none" ? "" : (value ?? ""))
+                }
+                value={categoryId || "none"}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Pilih kategori" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Tanpa kategori</SelectItem>
+                  {categories.map((category) => (
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <input name="categoryId" type="hidden" value={categoryId} />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="cover">Gambar cover</FieldLabel>
+              <Input
+                accept="image/jpeg,image/png,image/webp"
+                id="cover"
+                name="cover"
+                type="file"
+              />
+              <p className="text-xs text-muted-foreground">
+                JPG, PNG, WebP · maksimal 5 MB
+              </p>
+            </Field>
+            {article?.cover_url ? (
+              <p className="text-xs break-all text-muted-foreground">
+                Cover saat ini akan dipakai jika tidak memilih gambar baru.
+              </p>
+            ) : null}
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Tag</legend>
+              {tags.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {tags.map((tag) => (
+                    <label
+                      className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+                      key={tag.id}
+                    >
+                      <input
+                        checked={selectedTags.has(tag.id)}
+                        onChange={() => toggleTag(tag.id)}
+                        type="checkbox"
+                      />
+                      {tag.name}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Buat tag terlebih dahulu di{" "}
+                  <Link className="underline" href="/admin/kategori">
+                    Kategori &amp; Tag
+                  </Link>
+                  .
+                </p>
+              )}
+            </fieldset>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Produk terkait</legend>
+              {products.length ? (
+                <div className="flex max-h-52 flex-col gap-2 overflow-y-auto">
+                  {products.map((product) => (
+                    <label
+                      className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+                      key={product.id}
+                    >
+                      <input
+                        checked={selectedProducts.has(product.id)}
+                        onChange={() => toggleProduct(product.id)}
+                        type="checkbox"
+                      />
+                      {product.name}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Belum ada produk. Tambahkan melalui{" "}
+                  <Link className="underline" href="/admin/produk">
+                    Katalog Produk
+                  </Link>
+                  .
+                </p>
+              )}
+            </fieldset>
+          </section>
+
+          <section className="space-y-4 rounded-xl border bg-card p-4">
+            <h2 className="font-heading font-semibold">SEO</h2>
+            <Field>
+              <FieldLabel htmlFor="metaTitle">Meta title</FieldLabel>
+              <Input
+                defaultValue={article?.meta_title ?? ""}
+                id="metaTitle"
+                maxLength={200}
+                name="metaTitle"
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="metaDescription">
+                Meta description
+              </FieldLabel>
+              <Textarea
+                defaultValue={article?.meta_description ?? ""}
+                id="metaDescription"
+                maxLength={320}
+                name="metaDescription"
+                rows={4}
+              />
+            </Field>
+          </section>
+        </aside>
+      </section>
+
+      {state.message ? (
+        <p aria-live="polite" className="text-sm text-destructive" role="alert">
+          {state.message}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-3">
+        <Button disabled={pending} type="submit">
+          {pending ? "Menyimpan..." : "Simpan artikel"}
+        </Button>
+        {dialogMode ? (
+          <DialogClose render={<Button type="button" variant="outline" />}>
+            Batal
+          </DialogClose>
+        ) : (
+          <Button
+            nativeButton={false}
+            render={<Link href="/admin/artikel" />}
+            type="button"
+            variant="outline"
+          >
+            Batal
+          </Button>
+        )}
+      </div>
+    </form>
+  )
+}
