@@ -195,7 +195,7 @@ export function OnionPriceManager({
           aria-live="polite"
           className={
             state.success
-              ? "text-sm font-medium text-green-700 dark:text-green-400"
+              ? "text-sm font-medium text-primary"
               : "text-sm font-medium text-destructive"
           }
           role={state.success ? "status" : "alert"}

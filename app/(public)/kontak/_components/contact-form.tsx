@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { submitContactMessage, type ContactActionState } from "../actions"
 
 const inputClass =
-  "h-11 rounded-xl border-[#d8e0d8] bg-[#f9fbf9] px-3.5 text-sm transition focus-visible:border-[#0a5a1a] focus-visible:ring-[#0a5a1a]/20 dark:border-[#253129] dark:bg-[#0f1511]"
+  "h-11 rounded-xl border-border bg-bg px-3.5 text-sm text-text transition focus-visible:border-primary focus-visible:ring-ring/25"
 
 export function ContactForm() {
   const formRef = useRef<HTMLFormElement>(null)
@@ -31,7 +31,7 @@ export function ContactForm() {
         <div className="grid gap-5 sm:grid-cols-2">
           <Field>
             <FieldLabel
-              className="text-sm font-medium text-[#14201a] dark:text-[#e9f0ea]"
+              className="text-sm font-medium text-text"
               htmlFor="contact-name"
             >
               Nama lengkap
@@ -48,7 +48,7 @@ export function ContactForm() {
           </Field>
           <Field>
             <FieldLabel
-              className="text-sm font-medium text-[#14201a] dark:text-[#e9f0ea]"
+              className="text-sm font-medium text-text"
               htmlFor="contact-email"
             >
               Email
@@ -67,7 +67,7 @@ export function ContactForm() {
         </div>
         <Field>
           <FieldLabel
-            className="text-sm font-medium text-[#14201a] dark:text-[#e9f0ea]"
+            className="text-sm font-medium text-text"
             htmlFor="contact-phone"
           >
             Nomor telepon / WhatsApp (opsional)
@@ -84,7 +84,7 @@ export function ContactForm() {
         </Field>
         <Field>
           <FieldLabel
-            className="text-sm font-medium text-[#14201a] dark:text-[#e9f0ea]"
+            className="text-sm font-medium text-text"
             htmlFor="contact-subject"
           >
             Subjek
@@ -101,13 +101,13 @@ export function ContactForm() {
         </Field>
         <Field>
           <FieldLabel
-            className="text-sm font-medium text-[#14201a] dark:text-[#e9f0ea]"
+            className="text-sm font-medium text-text"
             htmlFor="contact-message"
           >
             Pesan
           </FieldLabel>
           <Textarea
-            className="rounded-xl border-[#d8e0d8] bg-[#f9fbf9] px-3.5 py-3 text-sm transition focus-visible:border-[#0a5a1a] focus-visible:ring-[#0a5a1a]/20 dark:border-[#253129] dark:bg-[#0f1511]"
+            className="rounded-xl border-border bg-bg px-3.5 py-3 text-sm text-text transition focus-visible:border-primary focus-visible:ring-ring/25"
             id="contact-message"
             maxLength={5000}
             minLength={10}
@@ -135,7 +135,7 @@ export function ContactForm() {
           aria-live="polite"
           className={
             state.success
-              ? "rounded-2xl border border-[#98cf93]/50 bg-[#dff4dc] px-4 py-3 text-sm font-medium text-[#06260c] dark:border-[#98cf93]/30 dark:bg-[#17301a] dark:text-[#dff4dc]"
+              ? "rounded-2xl border border-primary/30 bg-primary-soft px-4 py-3 text-sm font-medium text-primary-soft-foreground"
               : "rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive"
           }
           role={state.success ? "status" : "alert"}
@@ -144,7 +144,7 @@ export function ContactForm() {
         </p>
       ) : null}
       <button
-        className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-[#0f3d2e] px-7 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#1a5c45] disabled:pointer-events-none disabled:opacity-60 dark:bg-[#dff4dc] dark:text-[#06260c] dark:hover:bg-[#c9ecc5]"
+        className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60"
         disabled={pending}
         type="submit"
       >

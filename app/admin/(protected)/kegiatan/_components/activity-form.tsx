@@ -233,7 +233,7 @@ export function ActivityForm({
           aria-live="polite"
           className={
             state.success
-              ? "text-sm text-amber-700"
+              ? "text-sm text-warning"
               : "text-sm text-destructive"
           }
           role={state.success ? "status" : "alert"}

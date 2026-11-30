@@ -16,6 +16,7 @@ function applyTheme(theme: Theme) {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
   const resolved = theme === "system" ? (prefersDark ? "dark" : "light") : theme
 
+  root.setAttribute("data-theme", resolved)
   root.classList.toggle("dark", resolved === "dark")
   root.style.colorScheme = resolved
 }

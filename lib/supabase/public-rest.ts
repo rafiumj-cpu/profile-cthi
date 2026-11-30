@@ -45,15 +45,33 @@ export async function fetchPublicTable<Row>(
     headers.set("Prefer", "count=exact")
   }
 
-  const response = await fetch(url, {
-    headers,
-    next: { revalidate: options.revalidate ?? 60, tags: [tag] },
-  })
+  const useNoStore =
+    options.revalidate === 0 || process.env.NODE_ENV === "development"
+
+  const response = await fetch(
+    url,
+    useNoStore
+      ? {
+          headers,
+          cache: "no-store",
+        }
+      : {
+          headers,
+          next: { revalidate: options.revalidate ?? 60, tags: [tag] },
+        }
+  )
+
+  if (response.status === 416 && options.range) {
+    return {
+      data: [],
+      total: parseContentRange(response.headers.get("content-range"), 0),
+    }
+  }
 
   if (!response.ok) {
     const body = await response.text()
     options.onError?.(response.status, body)
-    console.error(`Public ${table} request failed`, body)
+    console.error(`Public ${table} request failed (${response.status})`, body)
     throw new Error(
       options.errorMessage ?? `Unable to load public ${table} data.`
     )

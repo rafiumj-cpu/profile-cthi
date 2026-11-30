@@ -98,7 +98,7 @@ export function AdminSidebar({
               size="lg"
               tooltip="CompCTHI Admin"
             >
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-[#04430f] text-[#dff4dc]">
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <SproutIcon className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">

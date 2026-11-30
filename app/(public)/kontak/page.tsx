@@ -9,6 +9,7 @@ import {
   Sprout,
 } from "lucide-react"
 
+import { MotionFadeIn } from "@/components/motion"
 import { PublicPageHero } from "@/components/public-page-hero"
 import { getCompanyProfile } from "@/lib/company"
 
@@ -54,7 +55,7 @@ export default async function ContactPage() {
         aside={
           whatsappUrl ? (
             <a
-              className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-[#dff4dc] px-6 py-3 text-sm font-semibold text-[#06260c] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#c9ecc5]"
+              className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-hero-cta-bg px-6 py-3 text-sm font-semibold text-hero-cta-foreground shadow-elevated transition hover:-translate-y-0.5 hover:bg-hero-cta-hover"
               href={whatsappUrl}
               rel="noreferrer"
               target="_blank"
@@ -76,29 +77,30 @@ export default async function ContactPage() {
         title="Mari terhubung bersama CTHI"
       />
 
-      <section className="mx-auto grid w-full max-w-[1600px] grid-cols-1 gap-8 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1.2fr_0.8fr] lg:items-start lg:gap-10 lg:px-16">
-        <div className="min-w-0 rounded-[28px] border border-[#e3e8e2] bg-white p-6 shadow-[0_14px_38px_rgb(15_61_46/5%)] sm:p-8 lg:p-10 dark:border-[#222c25] dark:bg-[#141b16]">
+      <section className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.2fr_0.8fr] lg:items-start lg:gap-10 lg:px-8">
+        <MotionFadeIn className="min-w-0 rounded-[28px] border border-border bg-surface p-6 shadow-surface sm:p-8 lg:p-10">
           <div className="mb-7 space-y-2">
-            <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+            <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
               Formulir Pesan
             </p>
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
               Kirim pesan langsung
             </h2>
-            <p className="text-sm leading-relaxed text-[#5d6b62] dark:text-[#9aa89f]">
+            <p className="text-sm leading-relaxed text-text-muted">
               Lengkapi data di bawah ini dan ceritakan kebutuhan atau kendala
               Anda.
             </p>
           </div>
           <ContactForm />
-        </div>
+        </MotionFadeIn>
 
-        <aside className="flex flex-col gap-5">
-          <div className="rounded-[24px] border border-[#e3e8e2] bg-[#f6f8f5] p-6 sm:p-7 dark:border-[#222c25] dark:bg-[#141b16]">
-            <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+        <aside>
+          <MotionFadeIn className="flex flex-col gap-5" delay={0.08}>
+          <div className="rounded-[24px] border border-border bg-surface-subtle p-6 sm:p-7">
+            <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
               Saluran Resmi
             </p>
-            <h2 className="mt-1.5 text-xl font-semibold tracking-tight sm:text-2xl">
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-text sm:text-2xl">
               Informasi kontak
             </h2>
 
@@ -106,15 +108,15 @@ export default async function ContactPage() {
               <div className="mt-6 space-y-4">
                 {profile.email ? (
                   <div className="flex items-start gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#dff4dc] text-[#04430f] dark:bg-[#17301a] dark:text-[#98cf93]">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
                       <Mail aria-hidden="true" size={18} />
                     </span>
                     <div className="min-w-0">
-                      <span className="block text-xs font-medium text-[#5d6b62] dark:text-[#9aa89f]">
+                      <span className="block text-xs font-medium text-text-muted">
                         Email
                       </span>
                       <a
-                        className="text-sm font-medium break-all text-[#14201a] transition-colors hover:text-[#0a5a1a] dark:text-[#e9f0ea] dark:hover:text-[#98cf93]"
+                        className="text-sm font-medium break-all text-text transition-colors hover:text-primary"
                         href={`mailto:${profile.email}`}
                       >
                         {profile.email}
@@ -125,15 +127,15 @@ export default async function ContactPage() {
 
                 {profile.phone ? (
                   <div className="flex items-start gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#dff4dc] text-[#04430f] dark:bg-[#17301a] dark:text-[#98cf93]">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
                       <Phone aria-hidden="true" size={18} />
                     </span>
                     <div className="min-w-0">
-                      <span className="block text-xs font-medium text-[#5d6b62] dark:text-[#9aa89f]">
+                      <span className="block text-xs font-medium text-text-muted">
                         Telepon
                       </span>
                       <a
-                        className="text-sm font-medium text-[#14201a] transition-colors hover:text-[#0a5a1a] dark:text-[#e9f0ea] dark:hover:text-[#98cf93]"
+                        className="text-sm font-medium text-text transition-colors hover:text-primary"
                         href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`}
                       >
                         {profile.phone}
@@ -144,14 +146,14 @@ export default async function ContactPage() {
 
                 {profile.address ? (
                   <div className="flex items-start gap-3.5">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#dff4dc] text-[#04430f] dark:bg-[#17301a] dark:text-[#98cf93]">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
                       <MapPin aria-hidden="true" size={18} />
                     </span>
                     <div className="min-w-0">
-                      <span className="block text-xs font-medium text-[#5d6b62] dark:text-[#9aa89f]">
+                      <span className="block text-xs font-medium text-text-muted">
                         Alamat
                       </span>
-                      <p className="text-sm leading-relaxed text-[#14201a] dark:text-[#e9f0ea]">
+                      <p className="text-sm leading-relaxed text-text">
                         {profile.address}
                       </p>
                     </div>
@@ -159,14 +161,14 @@ export default async function ContactPage() {
                 ) : null}
 
                 {socialLinks.length ? (
-                  <div className="border-t border-[#e3e8e2] pt-4 dark:border-[#222c25]">
-                    <span className="mb-2.5 block text-xs font-medium text-[#5d6b62] dark:text-[#9aa89f]">
+                  <div className="border-t border-border pt-4">
+                    <span className="mb-2.5 block text-xs font-medium text-text-muted">
                       Media Sosial
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {socialLinks.map(([label, url]) => (
                         <a
-                          className="inline-flex items-center gap-1 rounded-full border border-[#e3e8e2] bg-white px-3.5 py-1.5 text-xs font-medium capitalize text-[#14201a] transition hover:border-[#0a5a1a]/40 hover:text-[#0a5a1a] dark:border-[#222c25] dark:bg-[#111813] dark:text-[#e9f0ea] dark:hover:text-[#98cf93]"
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium capitalize text-text transition hover:border-primary/40 hover:text-primary"
                           href={url}
                           key={label}
                           rel="noreferrer"
@@ -181,28 +183,28 @@ export default async function ContactPage() {
                 ) : null}
               </div>
             ) : (
-              <p className="mt-4 rounded-2xl border border-dashed border-[#e3e8e2] p-5 text-sm text-[#5d6b62] dark:border-[#222c25] dark:text-[#9aa89f]">
+              <p className="mt-4 rounded-2xl border border-dashed border-border p-5 text-sm text-text-muted">
                 Informasi kontak belum tersedia.
               </p>
             )}
           </div>
 
           {whatsappUrl ? (
-            <div className="flex flex-col items-start gap-4 rounded-[24px] bg-[#dff4dc] p-6 text-[#06260c] sm:p-7 dark:bg-[#17301a] dark:text-[#e9f0ea]">
-              <span className="grid size-11 place-items-center rounded-2xl bg-white/75 text-[#04430f] dark:bg-white/10 dark:text-[#98cf93]">
+            <div className="flex flex-col items-start gap-4 rounded-[24px] bg-tone-green p-6 text-tone-foreground sm:p-7">
+              <span className="grid size-11 place-items-center rounded-2xl bg-tone-icon-bg text-primary">
                 <MessageCircle aria-hidden="true" size={22} />
               </span>
               <div className="space-y-1.5">
                 <h3 className="text-xl font-semibold tracking-tight">
                   Butuh respon lebih cepat?
                 </h3>
-                <p className="text-sm leading-relaxed opacity-85">
+                <p className="text-sm leading-relaxed text-tone-muted">
                   Hubungi tim CTHI langsung lewat WhatsApp untuk konsultasi
                   singkat atau informasi ketersediaan produk.
                 </p>
               </div>
               <a
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0f3d2e] px-5 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#1a5c45] dark:bg-[#dff4dc] dark:text-[#06260c] dark:hover:bg-[#c9ecc5]"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover"
                 href={whatsappUrl}
                 rel="noreferrer"
                 target="_blank"
@@ -212,21 +214,17 @@ export default async function ContactPage() {
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-4 rounded-[24px] bg-[#e8e6d2] p-6 text-[#14201a] sm:p-7 dark:bg-[#1d2118] dark:text-[#e9f0ea]">
+          <div className="flex flex-col gap-4 rounded-[24px] bg-tone-sand p-6 text-tone-foreground sm:p-7">
             <div className="flex items-center justify-between">
-              <span className="rounded-full bg-white/65 px-3 py-1 text-xs font-medium dark:bg-white/10">
+              <span className="rounded-full bg-tone-icon-bg px-3 py-1 text-xs font-medium">
                 Pendampingan CTHI
               </span>
-              <Sprout
-                aria-hidden="true"
-                className="text-[#04430f] dark:text-[#98cf93]"
-                size={20}
-              />
+              <Sprout aria-hidden="true" className="text-primary" size={20} />
             </div>
             <h3 className="text-xl font-semibold tracking-tight">
               Bagaimana kami dapat membantu?
             </h3>
-            <ul className="space-y-2.5 text-sm leading-relaxed text-[#3e4c41] dark:text-[#c7d6ca]">
+            <ul className="space-y-2.5 text-sm leading-relaxed text-tone-muted">
               {[
                 "Konsultasi dan diagnosa kendala kesehatan tanah & tanaman",
                 "Program pendampingan budidaya ramah lingkungan",
@@ -235,7 +233,7 @@ export default async function ContactPage() {
                 <li className="flex items-start gap-2.5" key={item}>
                   <CheckCircle2
                     aria-hidden="true"
-                    className="mt-0.5 shrink-0 text-[#0a5a1a] dark:text-[#98cf93]"
+                    className="mt-0.5 shrink-0 text-primary"
                     size={16}
                   />
                   <span>{item}</span>
@@ -243,6 +241,7 @@ export default async function ContactPage() {
               ))}
             </ul>
           </div>
+          </MotionFadeIn>
         </aside>
       </section>
     </main>

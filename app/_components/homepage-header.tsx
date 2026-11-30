@@ -2,8 +2,9 @@
 
 import Image from "next/image"
 import Link from "next/link"
+import { AnimatePresence, motion } from "framer-motion"
 import { Menu, X } from "lucide-react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { ThemeModeSwitch } from "@/components/theme-mode-switch"
 
@@ -25,16 +26,35 @@ export function HomepageHeader({
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeId, setActiveId] = useState("beranda")
+  const navRef = useRef<HTMLElement>(null)
+
+  const showSubtitle = !companyName.toLowerCase().includes("clinic tanaman")
 
   useEffect(() => {
     if (!menuOpen) return
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setMenuOpen(false)
       }
     }
+
+    function onPointerDown(event: PointerEvent) {
+      if (
+        navRef.current &&
+        event.target instanceof Node &&
+        !navRef.current.contains(event.target)
+      ) {
+        setMenuOpen(false)
+      }
+    }
+
     window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    window.addEventListener("pointerdown", onPointerDown)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown)
+      window.removeEventListener("pointerdown", onPointerDown)
+    }
   }, [menuOpen])
 
   useEffect(() => {
@@ -65,105 +85,144 @@ export function HomepageHeader({
   }, [])
 
   return (
-    <header className="sticky top-0 z-50 px-2.5 pt-[max(10px,env(safe-area-inset-top,0px))] sm:px-4 sm:pt-3">
-      <nav
-        aria-label="Navigasi utama"
-        className="relative mx-auto flex min-h-[64px] w-full items-center justify-between gap-5 rounded-2xl border border-white/12 bg-[#0f3d2e]/92 px-5 text-white shadow-[0_12px_36px_rgb(4_32_18/22%)] backdrop-blur-md sm:min-h-[70px] sm:rounded-[22px] sm:px-8 lg:px-12"
-      >
-        <Link
-          aria-label={`${companyName}, beranda`}
-          className="flex min-w-0 items-center gap-3 text-white max-[560px]:gap-[9px]"
-          href="#beranda"
-          onClick={() => {
-            setActiveId("beranda")
-            setMenuOpen(false)
-          }}
+    <header className="sticky top-0 z-50 pt-[max(8px,env(safe-area-inset-top,0px))] sm:pt-3">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+        <nav
+          aria-label="Navigasi utama"
+          className="relative flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-header-border bg-header-bg px-4 text-header-foreground shadow-header backdrop-blur-md sm:min-h-[60px] sm:px-6 lg:gap-4"
+          ref={navRef}
         >
-          <span className="relative grid size-10 flex-[0_0_40px] place-items-center overflow-hidden rounded-full bg-white text-[1.05rem] font-bold text-[#04430f] sm:size-11 sm:flex-[0_0_44px] [&_img]:size-full [&_img]:object-cover">
-            {logoUrl ? (
-              <Image alt="" fill sizes="44px" src={logoUrl} />
-            ) : (
-              <span aria-hidden="true">C</span>
-            )}
-          </span>
-          <span className="flex min-w-0 flex-col leading-[1.2]">
-            <strong className="truncate text-[0.95rem] tracking-[0.045em] max-[560px]:line-clamp-2 max-[560px]:text-[0.82rem] max-[560px]:leading-tight max-[560px]:text-clip max-[560px]:whitespace-normal sm:text-base">
-              {companyName}
-            </strong>
-            <small className="mt-0.5 max-w-[205px] text-[0.65rem] tracking-[0.04em] opacity-80 max-[560px]:max-w-[175px] max-[560px]:text-[0.58rem]">
-              Clinic Tanaman Hortikultura Indonesia
-            </small>
-          </span>
-        </Link>
-
-        <div
-          className={`flex items-center gap-[clamp(14px,2.2vw,30px)] text-[0.94rem] max-[1000px]:gap-[14px] max-[1000px]:text-[0.86rem] max-[760px]:absolute max-[760px]:inset-x-0 max-[760px]:top-[calc(100%+8px)] max-[760px]:flex-col max-[760px]:items-stretch max-[760px]:gap-0 max-[760px]:rounded-[20px] max-[760px]:border max-[760px]:border-white/15 max-[760px]:bg-[#073a10] max-[760px]:px-4 max-[760px]:py-2 max-[760px]:shadow-[0_18px_40px_rgb(0_0_0/24%)] max-[760px]:transition-[opacity,transform] max-[760px]:duration-[180ms] max-[760px]:ease-out ${
-            menuOpen
-              ? "max-[760px]:pointer-events-auto max-[760px]:visible max-[760px]:translate-y-0 max-[760px]:opacity-100"
-              : "max-[760px]:pointer-events-none max-[760px]:invisible max-[760px]:-translate-y-2 max-[760px]:opacity-0"
-          }`}
-          id="home-navigation"
-        >
-          {navigation.map((item) => {
-            const isCurrent = activeId === item.id
-            return (
-              <Link
-                aria-current={isCurrent ? "page" : undefined}
-                className={`whitespace-nowrap transition-opacity duration-[180ms] ease-out hover:opacity-100 max-[760px]:border-b max-[760px]:border-white/12 max-[760px]:px-1 max-[760px]:py-[13px] max-[760px]:text-[0.98rem] ${
-                  isCurrent
-                    ? "font-semibold opacity-100 before:mr-2 before:inline-block before:size-[5px] before:rounded-full before:bg-[#98cf93] before:align-middle before:content-[''] max-[760px]:before:mr-2.5"
-                    : "opacity-84"
-                }`}
-                href={item.href}
-                key={item.href}
-                onClick={() => {
-                  setActiveId(item.id)
-                  setMenuOpen(false)
-                }}
-              >
-                {item.label}
-              </Link>
-            )
-          })}
           <Link
-            className="hidden whitespace-nowrap max-[760px]:mt-2.5 max-[760px]:mb-1 max-[760px]:block max-[760px]:rounded-full max-[760px]:border-0 max-[760px]:bg-[#dff4dc] max-[760px]:px-4 max-[760px]:py-3 max-[760px]:text-center max-[760px]:font-semibold max-[760px]:text-[#06260c]"
-            href="/kontak"
-            onClick={() => setMenuOpen(false)}
+            aria-label={`${companyName}, beranda`}
+            className="flex min-w-0 items-center gap-2.5 text-header-foreground sm:gap-3"
+            href="#beranda"
+            onClick={() => {
+              setActiveId("beranda")
+              setMenuOpen(false)
+            }}
           >
-            Hubungi Kami
+            <span className="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-badge-bg text-sm font-bold text-brand-badge-foreground sm:size-10 [&_img]:size-full [&_img]:object-cover">
+              {logoUrl ? (
+                <Image alt="" fill sizes="40px" src={logoUrl} />
+              ) : (
+                <span aria-hidden="true">C</span>
+              )}
+            </span>
+            <span className="flex min-w-0 flex-col leading-tight">
+              <strong className="truncate text-sm tracking-[0.02em] sm:text-[0.95rem]">
+                {companyName}
+              </strong>
+              {showSubtitle ? (
+                <small className="truncate text-[0.625rem] tracking-[0.03em] text-header-foreground/80 sm:text-[0.6875rem]">
+                  Clinic Tanaman Hortikultura Indonesia
+                </small>
+              ) : null}
+            </span>
           </Link>
-          <div className="hidden items-center justify-between border-t border-white/15 py-3 text-sm text-white max-[760px]:flex">
-            <span>Tema tampilan</span>
-            <ThemeModeSwitch />
+
+          <div className="hidden items-center gap-5 text-sm lg:flex xl:gap-7">
+            {navigation.map((item) => {
+              const isCurrent = activeId === item.id
+              return (
+                <Link
+                  aria-current={isCurrent ? "page" : undefined}
+                  className={`relative inline-flex items-center gap-1.5 whitespace-nowrap py-1 transition-opacity duration-150 hover:opacity-100 ${
+                    isCurrent ? "font-semibold opacity-100" : "opacity-80"
+                  }`}
+                  href={item.href}
+                  key={item.href}
+                  onClick={() => setActiveId(item.id)}
+                >
+                  {isCurrent ? (
+                    <motion.span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-full bg-hero-eyebrow"
+                      layoutId="home-nav-dot"
+                      transition={{
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 30,
+                      }}
+                    />
+                  ) : null}
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
           </div>
-        </div>
 
-        <Link
-          className="inline-flex flex-none items-center gap-2 rounded-full bg-[#dff4dc] px-[18px] py-2.5 text-[0.88rem] font-semibold text-[#06260c] transition-[transform,background-color] duration-[180ms] ease-out hover:-translate-y-0.5 hover:bg-[#c9ecc5] max-[1000px]:px-[14px] max-[1000px]:py-2 max-[1000px]:text-[0.82rem] max-[760px]:hidden"
-          href="/kontak"
-        >
-          Hubungi Kami <span aria-hidden="true">↗</span>
-        </Link>
+          <AnimatePresence>
+            {menuOpen ? (
+              <motion.div
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                className="absolute inset-x-0 top-[calc(100%+8px)] flex flex-col gap-2 rounded-2xl border border-header-border bg-header-drawer-bg p-2.5 text-sm shadow-elevated backdrop-blur-md lg:hidden"
+                exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                id="home-navigation"
+                initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="grid grid-cols-2 gap-1">
+                  {navigation.map((item) => {
+                    const isCurrent = activeId === item.id
+                    return (
+                      <Link
+                        aria-current={isCurrent ? "page" : undefined}
+                        className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm transition hover:bg-header-foreground/10 ${
+                          isCurrent
+                            ? "bg-header-foreground/10 font-semibold opacity-100"
+                            : "opacity-85"
+                        }`}
+                        href={item.href}
+                        key={item.href}
+                        onClick={() => {
+                          setActiveId(item.id)
+                          setMenuOpen(false)
+                        }}
+                      >
+                        {isCurrent ? (
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 shrink-0 rounded-full bg-hero-eyebrow"
+                          />
+                        ) : null}
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    )
+                  })}
+                </div>
 
-        <div className="max-[760px]:hidden">
-          <ThemeModeSwitch />
-        </div>
+                <div className="flex items-center justify-between border-t border-header-border px-2.5 pt-2 pb-0.5 text-xs text-header-foreground/90">
+                  <span>Tema tampilan</span>
+                  <ThemeModeSwitch />
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
-        <button
-          aria-controls="home-navigation"
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
-          className="hidden cursor-pointer items-center justify-center rounded-full border border-white/35 bg-transparent text-white max-[760px]:inline-flex max-[760px]:size-10 max-[760px]:flex-[0_0_40px]"
-          onClick={() => setMenuOpen((open) => !open)}
-          type="button"
-        >
-          {menuOpen ? (
-            <X aria-hidden="true" size={20} />
-          ) : (
-            <Menu aria-hidden="true" size={20} />
-          )}
-        </button>
-      </nav>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <div className="hidden lg:block">
+              <ThemeModeSwitch />
+            </div>
+
+            <button
+              aria-controls="home-navigation"
+              aria-expanded={menuOpen}
+              aria-label={
+                menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"
+              }
+              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-header-foreground/30 bg-header-foreground/5 text-header-foreground transition-colors hover:bg-header-foreground/15 lg:hidden"
+              onClick={() => setMenuOpen((open) => !open)}
+              type="button"
+            >
+              {menuOpen ? (
+                <X aria-hidden="true" size={18} />
+              ) : (
+                <Menu aria-hidden="true" size={18} />
+              )}
+            </button>
+          </div>
+        </nav>
+      </div>
     </header>
   )
 }

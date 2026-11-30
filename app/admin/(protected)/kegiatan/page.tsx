@@ -126,7 +126,7 @@ export default async function AdminActivitiesPage({
       </header>
 
       <form
-        className="grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-[0_10px_28px_rgb(20_32_26/4%)] max-[560px]:max-w-full md:grid-cols-[1fr_12rem_auto]"
+        className="shadow-surface grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 max-[560px]:max-w-full md:grid-cols-[1fr_12rem_auto]"
         method="get"
       >
         <input
@@ -151,7 +151,7 @@ export default async function AdminActivitiesPage({
         </Button>
       </form>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_10px_28px_rgb(20_32_26/4%)] max-[560px]:max-w-full">
+      <div className="shadow-surface overflow-hidden rounded-xl border border-border bg-card max-[560px]:max-w-full">
         <Table>
           <TableHeader>
             <TableRow>

@@ -20,7 +20,7 @@ export function LoginForm({
   const [state, formAction, pending] = useActionState(login, {})
 
   return (
-    <Card className="overflow-hidden rounded-[22px] border-border p-0 shadow-[0_24px_70px_rgb(4_67_15/12%)]">
+    <Card className="overflow-hidden rounded-[22px] border-border p-0 shadow-elevated">
       <CardContent className="grid p-0 md:grid-cols-2">
         <form action={formAction} className="p-6 md:p-8">
           <FieldGroup>
@@ -69,18 +69,18 @@ export function LoginForm({
             </Button>
           </FieldGroup>
         </form>
-        <div className="relative hidden min-h-96 overflow-hidden bg-gradient-to-br from-[#0f3d2e] via-[#1a5c45] to-[#2d7a5a] text-white md:flex md:flex-col md:justify-between md:p-8">
+        <div className="relative hidden min-h-96 overflow-hidden bg-gradient-to-br from-hero-from via-hero-via to-hero-to text-hero-foreground md:flex md:flex-col md:justify-between md:p-8">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-[#98cf93]/25 blur-3xl"
+            className="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-hero-glow blur-3xl"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-20 -left-16 size-56 rounded-full bg-[#dff4dc]/12 blur-3xl"
+            className="pointer-events-none absolute -bottom-20 -left-16 size-56 rounded-full bg-hero-glow-soft blur-3xl"
           />
 
           <div className="relative flex flex-1 items-center justify-center py-6">
-            <div className="relative grid size-40 place-items-center overflow-hidden rounded-full border-[5px] border-white bg-white text-3xl font-bold tracking-tight text-[#04430f] shadow-[0_20px_50px_rgb(4_32_18/35%)] ring-8 ring-white/12">
+            <div className="relative grid size-40 place-items-center overflow-hidden rounded-full border-[5px] border-brand-badge-bg bg-brand-badge-bg text-3xl font-bold tracking-tight text-brand-badge-foreground shadow-hero ring-8 ring-white/12">
               {logoUrl ? (
                 <Image
                   alt={`Logo ${companyName}`}
@@ -97,13 +97,13 @@ export function LoginForm({
           </div>
 
           <div className="relative space-y-2.5">
-            <p className="text-xs font-semibold tracking-[0.17em] text-[#98cf93] uppercase">
+            <p className="text-xs font-semibold tracking-[0.17em] text-hero-eyebrow uppercase">
               Admin Panel
             </p>
             <p className="text-2xl leading-tight font-semibold tracking-tight">
               {companyName}
             </p>
-            <p className="text-sm leading-relaxed text-white/80">
+            <p className="text-sm leading-relaxed text-hero-foreground/80">
               Kelola artikel edukasi, dokumentasi kegiatan, produk, dan profil
               perusahaan dari satu dashboard.
             </p>

@@ -1,6 +1,5 @@
 "use client"
 
-import Image from "next/image"
 import Link from "next/link"
 import { useActionState, useState } from "react"
 
@@ -20,6 +19,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { DialogClose } from "@/components/ui/dialog"
+import { parseProductImages } from "@/lib/product-images"
+import { ProductImageManager } from "./product-image-manager"
 import { ProductTestimonialManager } from "./product-testimonial-manager"
 import type { ProductTestimonial } from "@/lib/product-testimonials"
 
@@ -130,27 +131,20 @@ export function ProductForm({
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor="image">Gambar produk</FieldLabel>
-            <Input
-              accept="image/jpeg,image/png,image/webp"
-              id="image"
-              name="image"
-              type="file"
+            <FieldLabel htmlFor="product-images-input">
+              Foto produk (maksimal 6 foto)
+            </FieldLabel>
+            <ProductImageManager
+              initialImages={
+                state.images ?? parseProductImages(product?.image_url)
+              }
+              key={
+                state.images
+                  ? `saved-images-${state.images.join("|")}`
+                  : `initial-images-${product?.id ?? "new"}`
+              }
+              productName={product?.name}
             />
-            <p className="text-xs text-muted-foreground">
-              JPG, PNG, WebP · maksimal 5 MB
-            </p>
-            {product?.image_url ? (
-              <div className="relative mt-2 aspect-[16/9] max-w-md overflow-hidden rounded-lg bg-muted">
-                <Image
-                  alt={`Gambar ${product.name}`}
-                  className="object-cover"
-                  fill
-                  sizes="(max-width: 448px) 100vw, 448px"
-                  src={product.image_url}
-                />
-              </div>
-            ) : null}
           </Field>
         </FieldGroup>
 
@@ -261,7 +255,7 @@ export function ProductForm({
           aria-live="polite"
           className={
             state.success
-              ? "text-sm text-amber-700"
+              ? "text-sm text-warning"
               : "text-sm text-destructive"
           }
           role={state.success ? "status" : "alert"}

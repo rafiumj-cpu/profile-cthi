@@ -34,7 +34,7 @@ export function ActivityGalleryLightbox({
             aria-label={`Lihat foto ${index + 1}${
               photo.caption ? `: ${photo.caption}` : ""
             }`}
-            className="group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-[20px] border border-[#e3e8e2] bg-[#f6f8f5] text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0a5a1a] dark:border-[#222c25] dark:bg-[#141b16]"
+            className="group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-[20px] border border-border bg-surface-subtle text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             key={photo.id}
             onClick={() => setSelectedIndex(index)}
             type="button"
@@ -47,11 +47,11 @@ export function ActivityGalleryLightbox({
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               src={photo.url}
             />
-            <span className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-[#0f3d2e]/80 text-white opacity-0 backdrop-blur-sm transition group-hover:opacity-100">
+            <span className="absolute top-3 right-3 grid size-9 place-items-center rounded-full bg-header-bg text-header-foreground opacity-0 backdrop-blur-sm transition group-hover:opacity-100">
               <Expand aria-hidden="true" size={16} />
             </span>
             {photo.caption ? (
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#081a12]/85 via-[#081a12]/45 to-transparent p-4 pt-10 text-sm font-medium text-white">
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim-dark/85 via-scrim-dark/45 to-transparent p-4 pt-10 text-sm font-medium text-white">
                 {photo.caption}
               </span>
             ) : null}
@@ -66,7 +66,7 @@ export function ActivityGalleryLightbox({
         open={selectedPhoto !== null}
       >
         <DialogContent
-          className="max-w-[calc(100%-1rem)] gap-3 rounded-3xl border border-white/10 bg-[#0c110e] p-3 text-white sm:max-w-6xl sm:p-4"
+          className="max-w-[calc(100%-1rem)] gap-3 rounded-3xl border border-hero-border bg-lightbox-bg p-3 text-footer-foreground sm:max-w-6xl sm:p-4"
           showCloseButton
         >
           <DialogTitle className="sr-only">

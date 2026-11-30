@@ -3,7 +3,11 @@
 import { revalidatePath, updateTag } from "next/cache"
 import { z } from "zod"
 
-import { onionPriceItemsSchema, type OnionPriceItem } from "@/lib/onion-prices"
+import {
+  onionPriceItemsSchema,
+  type OnionPriceHistoryPoint,
+  type OnionPriceItem,
+} from "@/lib/onion-prices"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
@@ -141,6 +145,30 @@ export async function publishDailyOnionPrices(
   )
   const itemsToPublish: OnionPriceItem[] = parsed.data.items.map((item) => {
     const previousItem = previousById.get(item.id)
+    const historyMap = new Map<string, OnionPriceHistoryPoint>()
+
+    if (previousItem?.history?.length) {
+      previousItem.history.forEach((point) => {
+        historyMap.set(point.date, point)
+      })
+    } else if (previousItem && currentBoard?.published_date) {
+      historyMap.set(currentBoard.published_date, {
+        date: currentBoard.published_date,
+        priceMin: previousItem.priceMin,
+        priceMax: previousItem.priceMax,
+      })
+    }
+
+    historyMap.set(parsed.data.publishedDate, {
+      date: parsed.data.publishedDate,
+      priceMin: item.priceRange.minimum,
+      priceMax: item.priceRange.maximum,
+    })
+
+    const nextHistory = Array.from(historyMap.values())
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-30)
+
     return {
       id: item.id,
       name: item.name,
@@ -156,6 +184,7 @@ export async function publishDailyOnionPrices(
           ? previousItem.priceMax
           : previousItem.previousPriceMax
         : null,
+      history: nextHistory,
     }
   })
 

@@ -109,17 +109,17 @@ export default async function ArticleDetailPage({
     <main className="w-full min-w-0 flex-1">
       <JsonLd data={articleJsonLd} />
 
-      <article className="mx-auto w-full max-w-[1600px] px-5 py-8 sm:px-8 sm:py-12 lg:px-16 [&_img]:max-w-full">
+      <article className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 [&_img]:max-w-full">
         <div className="flex flex-wrap items-center gap-2.5 text-sm">
           <Link
-            className="inline-flex items-center gap-2 rounded-full border border-[#e3e8e2] bg-[#f6f8f5] px-4 py-1.5 text-xs font-semibold text-[#14201a] transition hover:border-[#0a5a1a]/35 hover:text-[#0a5a1a] dark:border-[#222c25] dark:bg-[#141b16] dark:text-[#e9f0ea] dark:hover:text-[#98cf93]"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-semibold text-text transition hover:border-primary/40 hover:text-primary"
             href="/artikel"
           >
             <ArrowLeft aria-hidden="true" size={14} />
             Kembali ke semua artikel
           </Link>
           <Link
-            className="rounded-full px-3 py-1.5 text-xs font-medium text-[#5d6b62] transition hover:text-[#14201a] dark:text-[#9aa89f] dark:hover:text-[#e9f0ea]"
+            className="rounded-full px-3 py-1.5 text-xs font-medium text-text-muted transition hover:text-text"
             href="/#artikel"
           >
             Beranda
@@ -127,10 +127,10 @@ export default async function ArticleDetailPage({
         </div>
 
         <header className="mx-auto mt-8 max-w-3xl space-y-5">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-[#5d6b62] sm:text-sm dark:text-[#9aa89f]">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted sm:text-sm">
             {article.categories?.name ? (
               <Link
-                className="rounded-full bg-[#dff4dc] px-3.5 py-1 font-semibold text-[#06260c] transition hover:bg-[#c9ecc5] dark:bg-[#17301a] dark:text-[#98cf93]"
+                className="rounded-full bg-primary-soft px-3.5 py-1 font-semibold text-primary-soft-foreground transition hover:bg-primary-soft-hover"
                 href={`/artikel?kategori=${encodeURIComponent(article.categories.slug)}`}
               >
                 {article.categories.name}
@@ -155,12 +155,12 @@ export default async function ArticleDetailPage({
             </span>
           </div>
 
-          <h1 className="text-3xl leading-[1.08] font-bold tracking-tight sm:text-4xl lg:text-5xl">
+          <h1 className="text-3xl leading-[1.08] font-bold tracking-tight text-text sm:text-4xl lg:text-5xl">
             {article.title}
           </h1>
 
           {article.excerpt ? (
-            <p className="text-base leading-relaxed text-[#5d6b62] sm:text-lg dark:text-[#9aa89f]">
+            <p className="text-base leading-relaxed text-text-muted sm:text-lg">
               {article.excerpt}
             </p>
           ) : null}
@@ -170,7 +170,7 @@ export default async function ArticleDetailPage({
               {article.article_tags.map(({ tag_id, tags: tag }) =>
                 tag ? (
                   <Link
-                    className="rounded-full border border-[#e3e8e2] bg-[#f6f8f5] px-3.5 py-1 text-xs font-medium text-[#5d6b62] transition hover:border-[#0a5a1a]/35 hover:text-[#0a5a1a] dark:border-[#222c25] dark:bg-[#141b16] dark:text-[#9aa89f] dark:hover:text-[#98cf93]"
+                    className="rounded-full border border-border bg-surface-subtle px-3.5 py-1 text-xs font-medium text-text-muted transition hover:border-primary/40 hover:text-primary"
                     href={`/artikel?tag=${encodeURIComponent(tag.slug)}`}
                     key={tag_id}
                   >
@@ -183,7 +183,7 @@ export default async function ArticleDetailPage({
         </header>
 
         {article.cover_url ? (
-          <div className="relative mx-auto mt-10 aspect-[16/9] max-w-4xl overflow-hidden rounded-[28px] border border-[#e3e8e2] bg-[#f6f8f5] shadow-[0_16px_42px_rgb(15_61_46/7%)] dark:border-[#222c25] dark:bg-[#141b16]">
+          <div className="relative mx-auto mt-10 aspect-[16/9] max-w-4xl overflow-hidden rounded-[28px] border border-border bg-surface-subtle shadow-elevated">
             <Image
               alt={article.title}
               className="object-cover"
@@ -202,13 +202,13 @@ export default async function ArticleDetailPage({
       </article>
 
       {relatedProducts.length ? (
-        <section className="bg-[#f6f8f5] py-14 sm:py-18 dark:bg-[#111813]">
-          <div className="mx-auto w-full max-w-[1600px] space-y-7 px-5 sm:px-8 lg:px-16">
+        <section className="bg-surface-subtle py-12 sm:py-16">
+          <div className="mx-auto w-full max-w-7xl space-y-7 px-4 sm:px-6 lg:px-8">
             <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                 Rekomendasi Pilihan
               </p>
-              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
                 Produk terkait
               </h2>
             </div>
@@ -222,12 +222,12 @@ export default async function ArticleDetailPage({
       ) : null}
 
       {related.length ? (
-        <section className="mx-auto w-full max-w-[1600px] space-y-7 px-5 py-14 sm:px-8 sm:py-18 lg:px-16">
+        <section className="mx-auto w-full max-w-7xl space-y-7 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+            <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
               Bacaan Lainnya
             </p>
-            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
               Artikel terkait
             </h2>
           </div>

@@ -6,16 +6,23 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  CheckCircle2,
+  Leaf,
   MessageCircle,
+  ShieldCheck,
   ShoppingBag,
-  Sprout,
+  Sparkles,
 } from "lucide-react"
 
+import { Separator } from "@/components/ui/separator"
+
 import { getCompanyProfile } from "@/lib/company"
+import { parseProductImages } from "@/lib/product-images"
 import { getYouTubeVideoId } from "@/lib/product-testimonials"
 import { getPublicProductBySlug } from "@/lib/products"
 
 import { formatProductPrice } from "../_components/product-card"
+import { ProductImageGallery } from "../_components/product-image-gallery"
 
 export const revalidate = 60
 
@@ -32,6 +39,7 @@ export async function generateMetadata({
       robots: { index: false, follow: false },
     }
   }
+  const images = parseProductImages(product.image_url)
   const description = product.summary || `Informasi dan harga ${product.name}.`
   return {
     title: `${product.name} | ${profile.name || "CompCTHI"}`,
@@ -41,7 +49,7 @@ export async function generateMetadata({
       title: product.name,
       description,
       url: `/produk/${encodeURIComponent(product.slug)}`,
-      ...(product.image_url ? { images: [product.image_url] } : {}),
+      ...(images.length > 0 ? { images } : {}),
     },
   }
 }
@@ -76,115 +84,140 @@ export default async function ProductDetailPage({
 
   return (
     <main className="w-full min-w-0 flex-1">
-      <div className="mx-auto w-full max-w-[1600px] px-5 py-8 sm:px-8 sm:py-12 lg:px-16">
+      <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         <div className="flex flex-wrap items-center gap-2.5 text-sm">
           <Link
-            className="inline-flex items-center gap-2 rounded-full border border-[#e3e8e2] bg-[#f6f8f5] px-4 py-1.5 text-xs font-semibold text-[#14201a] transition hover:border-[#0a5a1a]/35 hover:text-[#0a5a1a] dark:border-[#222c25] dark:bg-[#141b16] dark:text-[#e9f0ea] dark:hover:text-[#98cf93]"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-semibold text-text transition hover:border-primary/40 hover:text-primary"
             href="/produk"
           >
             <ArrowLeft aria-hidden="true" size={14} />
             Kembali ke semua produk
           </Link>
           <Link
-            className="rounded-full px-3 py-1.5 text-xs font-medium text-[#5d6b62] transition hover:text-[#14201a] dark:text-[#9aa89f] dark:hover:text-[#e9f0ea]"
+            className="rounded-full px-3 py-1.5 text-xs font-medium text-text-muted transition hover:text-text"
             href="/#produk"
           >
             Beranda
           </Link>
         </div>
 
-        <article className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-start lg:gap-12">
-          <div className="relative aspect-[4/3] overflow-hidden rounded-[28px] border border-[#e3e8e2] bg-[#f6f8f5] shadow-[0_16px_42px_rgb(15_61_46/7%)] dark:border-[#222c25] dark:bg-[#141b16]">
-            {product.image_url ? (
-              <Image
-                alt={product.name}
-                className="object-cover"
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                src={product.image_url}
-              />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-[#dff4dc] to-[#b8e2b3] p-8 text-center text-[#04430f] dark:from-[#17301a] dark:to-[#0f2112] dark:text-[#98cf93]">
-                <Sprout aria-hidden="true" size={40} />
-                <span className="text-lg font-semibold">{product.name}</span>
-              </div>
-            )}
+        <article className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-start lg:gap-10">
+          <div className="lg:sticky lg:top-24">
+            <ProductImageGallery
+              images={parseProductImages(product.image_url)}
+              productName={product.name}
+            />
           </div>
 
-          <div className="flex flex-col items-start gap-6">
-            <header className="space-y-4">
-              <p className="inline-flex items-center rounded-full bg-[#dff4dc] px-3.5 py-1 text-xs font-semibold tracking-[0.14em] text-[#06260c] uppercase dark:bg-[#17301a] dark:text-[#98cf93]">
-                Produk Pilihan CTHI
-              </p>
-              <h1 className="text-3xl leading-[1.08] font-bold tracking-tight sm:text-4xl lg:text-5xl">
+          <div className="flex flex-col gap-5">
+            <header className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-[11px] font-semibold tracking-[0.12em] text-primary-soft-foreground uppercase">
+                  <Sparkles aria-hidden="true" className="size-3" />
+                  Produk Pilihan CTHI
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium text-text-muted">
+                  <CheckCircle2 aria-hidden="true" className="size-3.5 text-primary" />
+                  Tersedia
+                </span>
+              </div>
+
+              <h1 className="text-2xl leading-snug font-bold tracking-tight text-text sm:text-3xl">
                 {product.name}
               </h1>
+
               {product.summary ? (
-                <p className="text-base leading-relaxed text-[#5d6b62] sm:text-lg dark:text-[#9aa89f]">
+                <p className="text-sm leading-relaxed text-text-muted sm:text-[15px]">
                   {product.summary}
                 </p>
               ) : null}
             </header>
 
-            <div className="inline-flex flex-col gap-0.5 rounded-2xl bg-[#f6f8f5] px-5 py-3.5 dark:bg-[#141b16]">
-              <span className="text-xs font-medium text-[#5d6b62] dark:text-[#9aa89f]">
-                Harga
-              </span>
-              <p className="text-2xl font-bold tracking-tight text-[#0a5a1a] sm:text-3xl dark:text-[#98cf93]">
-                {formatProductPrice(product.price)}
-              </p>
+            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <span className="block text-xs font-medium tracking-wider text-text-muted uppercase">
+                    Harga Produk
+                  </span>
+                  <p className="mt-1 text-2xl font-bold tracking-tight text-primary sm:text-[26px]">
+                    {formatProductPrice(product.price)}
+                  </p>
+                </div>
+                <span className="rounded-full bg-surface-subtle px-3 py-1 text-xs font-medium text-text-muted">
+                  Produk Resmi CTHI
+                </span>
+              </div>
+
+              {product.order_url || whatsappUrl ? (
+                <>
+                  <Separator className="my-4" />
+                  <div className="flex flex-wrap gap-2.5">
+                    {product.order_url ? (
+                      <a
+                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover sm:flex-none"
+                        href={product.order_url}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        <ShoppingBag aria-hidden="true" size={16} />
+                        Pesan produk
+                      </a>
+                    ) : null}
+                    {whatsappUrl ? (
+                      <a
+                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-primary/25 bg-primary-soft px-5 py-2.5 text-sm font-semibold text-primary-soft-foreground transition hover:-translate-y-0.5 hover:bg-primary-soft-hover sm:flex-none"
+                        href={whatsappUrl}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        <MessageCircle aria-hidden="true" size={16} />
+                        Tanya via WhatsApp
+                      </a>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
             </div>
 
-            {product.order_url || whatsappUrl ? (
-              <div className="flex w-full flex-wrap gap-3">
-                {product.order_url ? (
-                  <a
-                    className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-[#0f3d2e] px-6 py-3 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-[#1a5c45] dark:bg-[#dff4dc] dark:text-[#06260c] dark:hover:bg-[#c9ecc5]"
-                    href={product.order_url}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    <ShoppingBag aria-hidden="true" size={17} />
-                    Pesan produk
-                  </a>
-                ) : null}
-                {whatsappUrl ? (
-                  <a
-                    className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full border border-[#0f3d2e]/25 bg-[#dff4dc] px-6 py-3 text-sm font-semibold text-[#06260c] transition hover:-translate-y-0.5 hover:bg-[#c9ecc5] dark:border-[#98cf93]/30 dark:bg-[#17301a] dark:text-[#dff4dc]"
-                    href={whatsappUrl}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    <MessageCircle aria-hidden="true" size={17} />
-                    Tanya via WhatsApp
-                  </a>
-                ) : null}
-              </div>
-            ) : null}
-
             {product.description ? (
-              <div className="w-full rounded-[24px] border border-[#e3e8e2] bg-[#f6f8f5] p-6 sm:p-7 dark:border-[#222c25] dark:bg-[#111813]">
-                <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
-                  Tentang produk
-                </h2>
-                <p className="mt-3 text-base leading-8 whitespace-pre-wrap text-[#5d6b62] dark:text-[#9aa89f]">
+              <div className="w-full rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-8 place-items-center rounded-lg bg-primary-soft text-primary">
+                    <Leaf aria-hidden="true" className="size-4" />
+                  </span>
+                  <h2 className="text-base font-semibold tracking-tight text-text">
+                    Tentang produk
+                  </h2>
+                </div>
+                <Separator className="my-3.5" />
+                <p className="text-sm leading-7 whitespace-pre-wrap text-text-muted">
                   {product.description}
                 </p>
               </div>
             ) : null}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-xs font-medium text-text-muted">
+                <ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <span>Kualitas teruji untuk pertanian</span>
+              </div>
+              <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-xs font-medium text-text-muted">
+                <MessageCircle aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <span>Didukung konsultasi tim CTHI</span>
+              </div>
+            </div>
           </div>
         </article>
       </div>
 
       {testimonials.length ? (
-        <section className="bg-white py-14 sm:py-18 dark:bg-[#0b100d]">
-          <div className="mx-auto w-full max-w-[1600px] space-y-7 px-5 sm:px-8 lg:px-16">
+        <section className="bg-surface py-12 sm:py-16">
+          <div className="mx-auto w-full max-w-7xl space-y-7 px-4 sm:px-6 lg:px-8">
             <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                 Cerita Pelanggan
               </p>
-              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
                 Testimoni {product.name}
               </h2>
             </div>
@@ -196,7 +229,7 @@ export default async function ProductDetailPage({
 
                 return (
                   <article
-                    className="overflow-hidden rounded-[22px] border border-[#e3e8e2] bg-[#f6f8f5] dark:border-[#222c25] dark:bg-[#141b16]"
+                    className="overflow-hidden rounded-[22px] border border-border bg-surface-subtle"
                     key={testimonial.id}
                   >
                     {testimonial.image_url ? (
@@ -222,7 +255,7 @@ export default async function ProductDetailPage({
                         />
                       </div>
                     ) : (
-                      <div className="flex aspect-video items-center justify-center p-5 text-sm text-muted-foreground">
+                      <div className="flex aspect-video items-center justify-center p-5 text-sm text-text-muted">
                         Video testimoni tidak tersedia.
                       </div>
                     )}
@@ -235,25 +268,25 @@ export default async function ProductDetailPage({
       ) : null}
 
       {articles.length ? (
-        <section className="bg-[#f6f8f5] py-14 sm:py-18 dark:bg-[#111813]">
-          <div className="mx-auto w-full max-w-[1600px] space-y-7 px-5 sm:px-8 lg:px-16">
+        <section className="bg-surface-subtle py-12 sm:py-16">
+          <div className="mx-auto w-full max-w-7xl space-y-7 px-4 sm:px-6 lg:px-8">
             <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                 Wawasan Terkait
               </p>
-              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
                 Artikel terkait produk ini
               </h2>
             </div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {articles.map((article) => (
                 <article
-                  className="group flex flex-col gap-3 rounded-[22px] border border-[#e3e8e2] bg-white p-6 transition duration-200 hover:-translate-y-1 hover:border-[#0a5a1a]/30 hover:shadow-[0_18px_40px_rgb(15_61_46/10%)] dark:border-[#222c25] dark:bg-[#141b16]"
+                  className="group flex flex-col gap-3 rounded-[22px] border border-border bg-surface p-6 transition duration-200 hover:-translate-y-1 hover:border-primary/35 hover:shadow-card-hover"
                   key={article.id}
                 >
                   {article.published_at ? (
                     <time
-                      className="inline-flex items-center gap-1.5 text-xs text-[#5d6b62] dark:text-[#9aa89f]"
+                      className="inline-flex items-center gap-1.5 text-xs text-text-muted"
                       dateTime={article.published_at}
                     >
                       <Calendar aria-hidden="true" size={13} />
@@ -263,19 +296,19 @@ export default async function ProductDetailPage({
                       )}
                     </time>
                   ) : null}
-                  <h3 className="text-lg leading-snug font-semibold tracking-tight transition-colors group-hover:text-[#0a5a1a] dark:group-hover:text-[#98cf93]">
+                  <h3 className="text-lg leading-snug font-semibold tracking-tight text-text transition-colors group-hover:text-primary">
                     <Link href={`/artikel/${article.slug}`}>
                       {article.title}
                     </Link>
                   </h3>
                   {article.excerpt ? (
-                    <p className="line-clamp-3 text-sm leading-relaxed text-[#5d6b62] dark:text-[#9aa89f]">
+                    <p className="line-clamp-3 text-sm leading-relaxed text-text-muted">
                       {article.excerpt}
                     </p>
                   ) : null}
-                  <div className="mt-auto border-t border-[#e3e8e2]/80 pt-3.5 dark:border-[#222c25]">
+                  <div className="mt-auto border-t border-border/80 pt-3.5">
                     <Link
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0a5a1a] transition-all group-hover:gap-2.5 dark:text-[#98cf93]"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-all group-hover:gap-2.5"
                       href={`/artikel/${article.slug}`}
                     >
                       Baca artikel <ArrowRight aria-hidden="true" size={15} />

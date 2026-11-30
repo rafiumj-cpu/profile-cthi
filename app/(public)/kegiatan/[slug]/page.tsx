@@ -1,4 +1,3 @@
-import Image from "next/image"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
@@ -9,7 +8,10 @@ import { getPublicActivityBySlug } from "@/lib/activities"
 import { getCompanyProfile } from "@/lib/company"
 
 import { ProductCard } from "../../produk/_components/product-card"
-import { ActivityGalleryLightbox } from "../_components/activity-gallery-lightbox"
+import {
+  ActivityPhotoSlider,
+  type ActivitySliderPhoto,
+} from "../_components/activity-photo-slider"
 
 export const revalidate = 60
 
@@ -64,11 +66,33 @@ export default async function ActivityDetailPage({
     year: "numeric",
   })
 
+  const sliderPhotos: ActivitySliderPhoto[] = []
+  const seenUrls = new Set<string>()
+
+  if (activity.cover_url) {
+    seenUrls.add(activity.cover_url)
+    sliderPhotos.push({
+      id: "cover",
+      url: activity.cover_url,
+      caption: activity.title,
+    })
+  }
+
+  for (const photo of activity.photos) {
+    if (seenUrls.has(photo.url)) continue
+    seenUrls.add(photo.url)
+    sliderPhotos.push({
+      id: photo.id,
+      url: photo.url,
+      caption: photo.caption || undefined,
+    })
+  }
+
   const heroBadges = [
     formattedDate,
     ...(activity.location ? [activity.location] : []),
-    ...(activity.photos.length
-      ? [`${activity.photos.length} foto galeri`]
+    ...(sliderPhotos.length > 1
+      ? [`${sliderPhotos.length} foto dokumentasi`]
       : []),
   ]
 
@@ -78,7 +102,7 @@ export default async function ActivityDetailPage({
         aside={
           activity.video_url ? (
             <a
-              className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-[#dff4dc] px-6 py-3 text-sm font-semibold text-[#06260c] shadow-lg transition hover:-translate-y-0.5 hover:bg-[#c9ecc5]"
+              className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-hero-cta-bg px-6 py-3 text-sm font-semibold text-hero-cta-foreground shadow-elevated transition hover:-translate-y-0.5 hover:bg-hero-cta-hover"
               href={activity.video_url}
               rel="noopener noreferrer"
               target="_blank"
@@ -96,43 +120,38 @@ export default async function ActivityDetailPage({
         title={activity.title}
       />
 
-      <article className="mx-auto w-full max-w-[1600px] space-y-12 px-5 py-12 sm:px-8 sm:py-16 lg:px-16 [&_img]:max-w-full">
-        {activity.cover_url ? (
-          <div className="relative mx-auto aspect-[16/9] max-w-5xl overflow-hidden rounded-[28px] border border-[#e3e8e2] bg-[#f6f8f5] shadow-[0_16px_42px_rgb(15_61_46/7%)] dark:border-[#222c25] dark:bg-[#141b16]">
-            <Image
-              alt={activity.title}
-              className="object-cover"
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 1024px"
-              src={activity.cover_url}
-            />
-          </div>
+      <article className="mx-auto w-full max-w-7xl space-y-8 px-4 py-10 sm:px-6 sm:py-12 lg:px-8 [&_img]:max-w-full">
+        {sliderPhotos.length ? (
+          <ActivityPhotoSlider
+            intervalMs={6000}
+            photos={sliderPhotos}
+            title={activity.title}
+          />
         ) : null}
 
         {activity.description || activity.video_url ? (
-          <div className="mx-auto max-w-4xl space-y-6 rounded-[26px] border border-[#e3e8e2] bg-white p-6 sm:p-9 dark:border-[#222c25] dark:bg-[#141b16]">
+          <div className="mx-auto max-w-5xl space-y-5 rounded-[26px] border border-border bg-surface p-6 sm:p-8">
             {activity.description ? (
-              <div className="space-y-3">
-                <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                   Ringkasan Kegiatan
                 </p>
-                <p className="text-base leading-8 whitespace-pre-line text-[#5d6b62] dark:text-[#9aa89f]">
+                <p className="text-sm leading-7 whitespace-pre-line text-text-muted sm:text-[15px] sm:leading-7">
                   {activity.description}
                 </p>
               </div>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e3e8e2] pt-5 dark:border-[#222c25]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               <Link
-                className="text-sm font-semibold text-[#5d6b62] transition hover:text-[#0a5a1a] dark:text-[#9aa89f] dark:hover:text-[#98cf93]"
+                className="text-sm font-semibold text-text-muted transition hover:text-primary"
                 href="/#kegiatan"
               >
                 ← Kembali ke Beranda
               </Link>
               {activity.video_url ? (
                 <a
-                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#0f3d2e] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#1a5c45] dark:bg-[#dff4dc] dark:text-[#06260c]"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover"
                   href={activity.video_url}
                   rel="noopener noreferrer"
                   target="_blank"
@@ -144,36 +163,16 @@ export default async function ActivityDetailPage({
             </div>
           </div>
         ) : null}
-
-        {activity.photos.length ? (
-          <section className="space-y-6">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
-                Momen Lapangan
-              </p>
-              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                Galeri foto
-              </h2>
-              <p className="text-sm text-[#5d6b62] dark:text-[#9aa89f]">
-                Pilih foto untuk melihat dokumentasi dalam ukuran penuh.
-              </p>
-            </div>
-            <ActivityGalleryLightbox
-              photos={activity.photos}
-              title={activity.title}
-            />
-          </section>
-        ) : null}
       </article>
 
       {relatedProducts.length ? (
-        <section className="bg-[#f6f8f5] py-14 sm:py-18 dark:bg-[#111813]">
-          <div className="mx-auto w-full max-w-[1600px] space-y-7 px-5 sm:px-8 lg:px-16">
+        <section className="bg-surface-subtle py-12 sm:py-16">
+          <div className="mx-auto w-full max-w-7xl space-y-7 px-4 sm:px-6 lg:px-8">
             <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                 Rekomendasi Pilihan
               </p>
-              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
                 Produk terkait
               </h2>
             </div>

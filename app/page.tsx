@@ -3,6 +3,11 @@ import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 
 import { JsonLd } from "@/components/json-ld"
+import {
+  MotionFadeIn,
+  MotionStagger,
+  MotionStaggerItem,
+} from "@/components/motion"
 import { getPublicActivities } from "@/lib/activities"
 import { getPublicArticles } from "@/lib/articles"
 import { getCompanyProfile } from "@/lib/company"
@@ -11,6 +16,8 @@ import { getPublicProducts } from "@/lib/products"
 import { getSiteUrl } from "@/lib/site"
 
 import { AboutHighlight } from "./_components/about-highlight"
+import { DailyOnionPriceSlider } from "./_components/daily-onion-price-slider"
+import { FloatingContactButton } from "./_components/floating-contact-button"
 import { HeroSection } from "./_components/hero-section"
 import { HomeFooter } from "./_components/home-footer"
 import { HomepageHeader } from "./_components/homepage-header"
@@ -42,19 +49,19 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-const containerClass = "mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-16"
-const sectionPaddingClass = "scroll-mt-24 py-14 sm:py-20 lg:py-24"
+const containerClass = "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8"
+const sectionPaddingClass = "scroll-mt-20 py-10 sm:py-14 lg:py-16"
 const sectionHeaderClass =
-  "mb-8 flex flex-col items-start justify-between gap-4 md:flex-row md:items-end md:gap-6"
+  "mb-6 flex flex-col items-start justify-between gap-3 sm:mb-8 md:flex-row md:items-end md:gap-6"
 const eyebrowClass =
-  "text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase"
+  "text-xs font-semibold tracking-[0.16em] text-primary uppercase"
 const sectionTitleClass =
-  "text-3xl leading-[1.1] font-semibold tracking-tight sm:text-4xl lg:text-5xl"
+  "text-2xl leading-tight font-semibold tracking-tight sm:text-3xl lg:text-[2.125rem]"
 const textLinkClass =
-  "inline-flex shrink-0 items-center gap-2 border-b border-[#e3e8e2] pb-1 text-sm font-semibold transition-all hover:gap-3 hover:text-[#0a5a1a] dark:border-[#222c25]"
+  "inline-flex shrink-0 items-center gap-2 border-b border-border pb-1 text-sm font-semibold text-text transition-all hover:gap-3 hover:text-primary"
 const emptyBoxClass =
-  "rounded-2xl border border-dashed border-[#e3e8e2] px-5 py-8 text-center text-[#5d6b62] dark:border-[#222c25] dark:text-[#9aa89f]"
-const contentGridClass = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+  "rounded-2xl border border-dashed border-border px-5 py-8 text-center text-sm text-text-muted"
+const contentGridClass = "grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
 
 export default async function HomePage() {
   const [profile, articleResult, activities, productResult, onionPriceBoard] =
@@ -95,18 +102,16 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="overflow-x-clip bg-white font-outfit text-base leading-relaxed text-[#14201a] antialiased dark:bg-[#0c110e] dark:text-[#e9f0ea]">
+    <div className="overflow-x-clip bg-bg font-outfit text-base leading-relaxed text-text antialiased">
       <JsonLd data={organization} />
 
       <HomepageHeader companyName={name} logoUrl={profile.logo_url} />
 
-      <HeroSection
-        logoUrl={profile.logo_url}
-        onionPriceBoard={onionPriceBoard}
-        tagline={profile.tagline}
-      />
+      <HeroSection logoUrl={profile.logo_url} tagline={profile.tagline} />
 
       <main>
+        <DailyOnionPriceSlider board={onionPriceBoard} />
+
         <AboutHighlight
           about={profile.about}
           companyName={name}
@@ -117,27 +122,29 @@ export default async function HomePage() {
 
         <section
           aria-labelledby="products-heading"
-          className={`bg-[#f6f8f5] dark:bg-[#111813] ${sectionPaddingClass}`}
+          className={sectionPaddingClass}
           id="produk"
         >
           <div className={containerClass}>
-            <div className={sectionHeaderClass}>
-              <div className="flex flex-col gap-2.5">
+            <MotionFadeIn className={sectionHeaderClass}>
+              <div className="flex flex-col gap-2">
                 <p className={eyebrowClass}>Pilihan CTHI</p>
                 <h2 className={sectionTitleClass} id="products-heading">
                   Produk untuk pertanian
                 </h2>
               </div>
               <Link className={textLinkClass} href="/produk">
-                Semua Produk <ArrowRight aria-hidden="true" size={17} />
+                Semua Produk <ArrowRight aria-hidden="true" size={16} />
               </Link>
-            </div>
+            </MotionFadeIn>
             {productResult.data.length ? (
-              <div className={contentGridClass}>
+              <MotionStagger className={contentGridClass}>
                 {productResult.data.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <MotionStaggerItem key={product.id}>
+                    <ProductCard product={product} />
+                  </MotionStaggerItem>
                 ))}
-              </div>
+              </MotionStagger>
             ) : (
               <p className={emptyBoxClass}>
                 Produk pilihan CTHI akan tampil di sini.
@@ -148,27 +155,29 @@ export default async function HomePage() {
 
         <section
           aria-labelledby="activities-heading"
-          className={`bg-[#f6f8f5] dark:bg-[#111813] ${sectionPaddingClass}`}
+          className={`bg-surface-subtle ${sectionPaddingClass}`}
           id="kegiatan"
         >
           <div className={containerClass}>
-            <div className={sectionHeaderClass}>
-              <div className="flex flex-col gap-2.5">
+            <MotionFadeIn className={sectionHeaderClass}>
+              <div className="flex flex-col gap-2">
                 <p className={eyebrowClass}>Galeri &amp; Dokumentasi</p>
                 <h2 className={sectionTitleClass} id="activities-heading">
                   Kegiatan terbaru
                 </h2>
               </div>
               <Link className={textLinkClass} href="/kegiatan">
-                Semua Kegiatan <ArrowRight aria-hidden="true" size={17} />
+                Semua Kegiatan <ArrowRight aria-hidden="true" size={16} />
               </Link>
-            </div>
+            </MotionFadeIn>
             {activities.length ? (
-              <div className={contentGridClass}>
+              <MotionStagger className={contentGridClass}>
                 {activities.map((activity) => (
-                  <ActivityCard activity={activity} key={activity.id} />
+                  <MotionStaggerItem key={activity.id}>
+                    <ActivityCard activity={activity} />
+                  </MotionStaggerItem>
                 ))}
-              </div>
+              </MotionStagger>
             ) : (
               <p className={emptyBoxClass}>
                 Dokumentasi kegiatan terbaru akan tampil di sini.
@@ -182,23 +191,25 @@ export default async function HomePage() {
           className={`${containerClass} ${sectionPaddingClass}`}
           id="artikel"
         >
-          <div className={sectionHeaderClass}>
-            <div className="flex flex-col gap-2.5">
+          <MotionFadeIn className={sectionHeaderClass}>
+            <div className="flex flex-col gap-2">
               <p className={eyebrowClass}>Wawasan &amp; Edukasi</p>
               <h2 className={sectionTitleClass} id="articles-heading">
                 Belajar bersama CTHI
               </h2>
             </div>
             <Link className={textLinkClass} href="/artikel">
-              Semua Artikel <ArrowRight aria-hidden="true" size={17} />
+              Semua Artikel <ArrowRight aria-hidden="true" size={16} />
             </Link>
-          </div>
+          </MotionFadeIn>
           {articleResult.articles.length ? (
-            <div className={contentGridClass}>
+            <MotionStagger className={contentGridClass}>
               {articleResult.articles.map((article) => (
-                <ArticleCard article={article} key={article.id} />
+                <MotionStaggerItem key={article.id}>
+                  <ArticleCard article={article} />
+                </MotionStaggerItem>
               ))}
-            </div>
+            </MotionStagger>
           ) : (
             <p className={emptyBoxClass}>
               Artikel terbaru akan tampil di sini.
@@ -208,6 +219,7 @@ export default async function HomePage() {
       </main>
 
       <HomeFooter companyName={name} profile={profile} />
+      <FloatingContactButton />
     </div>
   )
 }

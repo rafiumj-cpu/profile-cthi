@@ -12,6 +12,11 @@ import {
   validateImageFile,
 } from "@/lib/media"
 import {
+  MAX_PRODUCT_IMAGES,
+  parseProductImages,
+  serializeProductImages,
+} from "@/lib/product-images"
+import {
   getYouTubeVideoId,
   MAX_PRODUCT_TESTIMONIALS,
   type ProductTestimonial,
@@ -23,10 +28,25 @@ export type ProductActionState = {
   message?: string
   productId?: string
   success?: boolean
+  images?: string[]
   testimonials?: ProductTestimonial[]
 }
 
 const productIdSchema = z.uuid()
+const productImageListSchema = z
+  .array(
+    z
+      .object({
+        id: z.uuid(),
+        url: z.string().trim().max(2048).optional(),
+        path: z.string().trim().min(1).max(300).optional(),
+      })
+      .strict()
+  )
+  .max(
+    MAX_PRODUCT_IMAGES,
+    `Maksimal ${MAX_PRODUCT_IMAGES} foto untuk setiap produk.`
+  )
 const testimonialListSchema = z
   .array(
     z
@@ -85,6 +105,7 @@ const productSchema = z.object({
   ),
   status: z.enum(["draft", "published"]),
   articleIds: z.array(z.uuid()).max(100),
+  images: productImageListSchema,
   testimonials: testimonialListSchema,
 })
 
@@ -110,6 +131,7 @@ export async function saveProduct(
   const failure = (message: string): ProductActionState => ({
     message,
     ...(previousState.productId ? { productId: previousState.productId } : {}),
+    ...(previousState.images ? { images: previousState.images } : {}),
     ...(previousState.testimonials
       ? { testimonials: previousState.testimonials }
       : {}),
@@ -118,6 +140,13 @@ export async function saveProduct(
   const productId = rawId === "" ? null : productIdSchema.safeParse(rawId)
   if (productId && !productId.success) {
     return failure("ID produk tidak valid.")
+  }
+
+  let rawImages: unknown
+  try {
+    rawImages = JSON.parse(String(formData.get("images") ?? "[]"))
+  } catch {
+    return failure("Data foto produk tidak valid.")
   }
 
   let rawTestimonials: unknown
@@ -136,6 +165,7 @@ export async function saveProduct(
     orderUrl: formData.get("orderUrl") ?? "",
     status: formData.get("status"),
     articleIds: formData.getAll("articleIds"),
+    images: rawImages,
     testimonials: rawTestimonials,
   })
   if (!parsed.success) {
@@ -269,8 +299,31 @@ export async function saveProduct(
     return failure("Salah satu artikel terkait tidak tersedia.")
   }
 
+  const existingProductImages = parseProductImages(currentProduct?.image_url)
+  const existingProductImageSet = new Set(existingProductImages)
+  const resolvedImageUrls: string[] = []
+
+  for (const entry of parsed.data.images) {
+    if (entry.path) {
+      if (!ownedMediaPath.test(entry.path)) {
+        return failure("Path foto produk tidak valid.")
+      }
+      const { data: image } = supabase.storage
+        .from("media")
+        .getPublicUrl(entry.path)
+      resolvedImageUrls.push(image.publicUrl)
+    } else if (entry.url && existingProductImageSet.has(entry.url)) {
+      resolvedImageUrls.push(entry.url)
+    } else {
+      return failure("Data foto produk tidak valid.")
+    }
+  }
+
   let uploadedImage: { path: string; url: string } | null = null
   if (imageFile) {
+    if (resolvedImageUrls.length >= MAX_PRODUCT_IMAGES) {
+      return failure(`Maksimal ${MAX_PRODUCT_IMAGES} foto untuk setiap produk.`)
+    }
     const extension = getImageExtension(imageFile)
     const path = `products/${staff.id}/${crypto.randomUUID()}.${extension}`
     const { data, error } = await supabase.storage
@@ -288,7 +341,10 @@ export async function saveProduct(
       .from("media")
       .getPublicUrl(data.path)
     uploadedImage = { path: data.path, url: publicUrl.publicUrl }
+    resolvedImageUrls.push(uploadedImage.url)
   }
+
+  const serializedProductImages = serializeProductImages(resolvedImageUrls)
 
   let slug: string
   try {
@@ -317,7 +373,7 @@ export async function saveProduct(
     slug,
     summary: parsed.data.summary || null,
     description: parsed.data.description || null,
-    image_url: uploadedImage?.url ?? currentProduct?.image_url ?? null,
+    image_url: serializedProductImages,
     price: parsed.data.price,
     order_url: parsed.data.orderUrl,
     status: parsed.data.status,
@@ -385,17 +441,19 @@ export async function saveProduct(
       )
       .filter((path): path is string => Boolean(path))
   )
+  const retainedProductPaths = new Set(
+    parseProductImages(serializedProductImages)
+      .map((imageUrl) => extractMediaStoragePath(imageUrl, "products"))
+      .filter((path): path is string => Boolean(path))
+  )
   const obsoleteMediaPaths: string[] = []
-  const unchangedProductImagePath =
-    !uploadedImage && currentProduct?.image_url
-      ? extractMediaStoragePath(currentProduct.image_url, "products")
-      : null
-  if (uploadedImage && currentProduct?.image_url) {
-    const oldPath = extractMediaStoragePath(
-      currentProduct.image_url,
-      "products"
-    )
-    if (oldPath && !retainedTestimonialPaths.has(oldPath)) {
+  for (const oldImageUrl of existingProductImages) {
+    const oldPath = extractMediaStoragePath(oldImageUrl, "products")
+    if (
+      oldPath &&
+      !retainedProductPaths.has(oldPath) &&
+      !retainedTestimonialPaths.has(oldPath)
+    ) {
       obsoleteMediaPaths.push(oldPath)
     }
   }
@@ -411,7 +469,7 @@ export async function saveProduct(
         !retainedImageUrls.has(testimonial.image_url)
       ) {
         const path = extractMediaStoragePath(testimonial.image_url, "products")
-        if (path && path !== unchangedProductImagePath) {
+        if (path && !retainedProductPaths.has(path)) {
           obsoleteMediaPaths.push(path)
         }
       }
@@ -450,6 +508,7 @@ export async function saveProduct(
     return {
       success: true,
       productId: savedProductId,
+      images: parseProductImages(serializedProductImages),
       ...(savedTestimonials ? { testimonials: savedTestimonials } : {}),
       message: `Produk tersimpan, tetapi ${details.join(", ")} tidak dapat diperbarui.`,
     }
@@ -457,7 +516,11 @@ export async function saveProduct(
   redirect("/admin/produk")
 }
 
-export async function uploadProductTestimonialImage(formData: FormData) {
+async function uploadScopedProductImage(
+  formData: FormData,
+  emptyMessage: string,
+  failureMessage: string
+) {
   const staff = await requireStaff()
   let file: File | null
   try {
@@ -468,7 +531,7 @@ export async function uploadProductTestimonialImage(formData: FormData) {
     }
     throw error
   }
-  if (!file) return { error: "Pilih gambar testimoni terlebih dahulu." }
+  if (!file) return { error: emptyMessage }
 
   const supabase = await createSupabaseServerClient()
   const extension = getImageExtension(file)
@@ -481,14 +544,18 @@ export async function uploadProductTestimonialImage(formData: FormData) {
       upsert: false,
     })
   if (error) {
-    console.error("Failed to upload product testimonial image", error)
-    return { error: "Gambar testimoni tidak dapat diunggah." }
+    console.error("Failed to upload product media", error)
+    return { error: failureMessage }
   }
   const { data: image } = supabase.storage.from("media").getPublicUrl(data.path)
   return { path: data.path, url: image.publicUrl }
 }
 
-export async function removeProductTestimonialUpload(formData: FormData) {
+async function removeScopedProductImage(
+  formData: FormData,
+  invalidMessage: string,
+  failureMessage: string
+) {
   const staff = await requireStaff()
   const path = formData.get("path")
   const ownedMediaPath = new RegExp(
@@ -496,7 +563,7 @@ export async function removeProductTestimonialUpload(formData: FormData) {
     "i"
   )
   if (typeof path !== "string" || !ownedMediaPath.test(path)) {
-    return { error: "Path gambar testimoni sementara tidak valid." }
+    return { error: invalidMessage }
   }
 
   const { error } = await (
@@ -505,10 +572,42 @@ export async function removeProductTestimonialUpload(formData: FormData) {
     .from("media")
     .remove([path])
   if (error) {
-    console.error("Failed to remove unused product testimonial image", error)
-    return { error: "Gambar testimoni tidak dapat dihapus dari penyimpanan." }
+    console.error("Failed to remove unused product media", error)
+    return { error: failureMessage }
   }
   return { success: true }
+}
+
+export async function uploadProductImage(formData: FormData) {
+  return uploadScopedProductImage(
+    formData,
+    "Pilih foto produk terlebih dahulu.",
+    "Foto produk tidak dapat diunggah."
+  )
+}
+
+export async function removeProductImageUpload(formData: FormData) {
+  return removeScopedProductImage(
+    formData,
+    "Path foto produk sementara tidak valid.",
+    "Foto produk tidak dapat dihapus dari penyimpanan."
+  )
+}
+
+export async function uploadProductTestimonialImage(formData: FormData) {
+  return uploadScopedProductImage(
+    formData,
+    "Pilih gambar testimoni terlebih dahulu.",
+    "Gambar testimoni tidak dapat diunggah."
+  )
+}
+
+export async function removeProductTestimonialUpload(formData: FormData) {
+  return removeScopedProductImage(
+    formData,
+    "Path gambar testimoni sementara tidak valid.",
+    "Gambar testimoni tidak dapat dihapus dari penyimpanan."
+  )
 }
 
 export async function deleteProduct(
@@ -556,7 +655,9 @@ export async function deleteProduct(
 
   invalidateProducts(product.slug)
   const mediaPaths = [
-    extractMediaStoragePath(product.image_url, "products"),
+    ...parseProductImages(product.image_url).map((imageUrl) =>
+      extractMediaStoragePath(imageUrl, "products")
+    ),
     ...(testimonials ?? []).map(({ image_url }) =>
       extractMediaStoragePath(image_url, "products")
     ),

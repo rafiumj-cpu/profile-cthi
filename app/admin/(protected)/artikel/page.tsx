@@ -160,7 +160,7 @@ export default async function AdminArticlesPage({
 
       {!isTrash ? (
         <form
-          className="grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-[0_10px_28px_rgb(20_32_26/4%)] md:grid-cols-[1fr_12rem_12rem_auto] max-[560px]:max-w-full"
+          className="shadow-surface grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 md:grid-cols-[1fr_12rem_12rem_auto] max-[560px]:max-w-full"
           method="get"
         >
           <input
@@ -200,7 +200,7 @@ export default async function AdminArticlesPage({
         </form>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_10px_28px_rgb(20_32_26/4%)] max-[560px]:max-w-full">
+      <div className="shadow-surface overflow-hidden rounded-xl border border-border bg-card max-[560px]:max-w-full">
         <Table>
           <TableHeader>
             <TableRow>

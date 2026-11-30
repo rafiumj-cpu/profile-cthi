@@ -2,6 +2,7 @@ import { Geist_Mono, Inter, Noto_Sans, Outfit } from "next/font/google"
 import type { Metadata } from "next"
 
 import "./globals.css"
+import { MotionProvider } from "@/components/motion-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { getSiteUrl } from "@/lib/site"
@@ -41,11 +42,20 @@ export default function RootLayout({
     <html
       lang="id"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", inter.variable, notoSansHeading.variable, outfit.variable)}
+      className={cn(
+        "antialiased",
+        fontMono.variable,
+        "font-sans",
+        inter.variable,
+        notoSansHeading.variable,
+        outfit.variable
+      )}
     >
-      <body>
+      <body className="min-h-svh overflow-x-clip bg-bg text-text">
         <ThemeProvider>
-          <TooltipProvider>{children}</TooltipProvider>
+          <MotionProvider>
+            <TooltipProvider>{children}</TooltipProvider>
+          </MotionProvider>
         </ThemeProvider>
       </body>
     </html>

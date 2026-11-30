@@ -2,6 +2,11 @@ import Image from "next/image"
 import type { Metadata } from "next"
 import { BookOpen, Eye, History, Leaf, Sprout, Target } from "lucide-react"
 
+import {
+  MotionFadeIn,
+  MotionStagger,
+  MotionStaggerItem,
+} from "@/components/motion"
 import { PublicPageHero } from "@/components/public-page-hero"
 import { getCompanyProfile, getTeamMembers } from "@/lib/company"
 
@@ -27,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-const containerClass = "mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-16"
+const containerClass = "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8"
 
 export default async function AboutPage() {
   const [profile, members] = await Promise.all([
@@ -47,8 +52,8 @@ export default async function AboutPage() {
       <PublicPageHero
         aside={
           profile.logo_url ? (
-            <div className="flex items-center gap-4 rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur-md sm:p-5">
-              <div className="relative size-20 shrink-0 overflow-hidden rounded-full border-4 border-white bg-white shadow-lg sm:size-24">
+            <div className="flex items-center gap-4 rounded-3xl border border-hero-border bg-hero-foreground/10 p-4 backdrop-blur-md sm:p-5">
+              <div className="relative size-20 shrink-0 overflow-hidden rounded-full border-4 border-brand-badge-bg bg-brand-badge-bg shadow-elevated sm:size-24">
                 <Image
                   alt={`Logo ${name}`}
                   className="object-cover"
@@ -59,10 +64,10 @@ export default async function AboutPage() {
                 />
               </div>
               <div className="hidden max-w-[200px] sm:block">
-                <span className="block text-xs font-semibold tracking-[0.14em] text-[#98cf93] uppercase">
+                <span className="block text-xs font-semibold tracking-[0.14em] text-hero-eyebrow uppercase">
                   Identitas Resmi
                 </span>
-                <strong className="mt-1 block text-base leading-snug font-semibold text-white">
+                <strong className="mt-1 block text-base leading-snug font-semibold text-hero-foreground">
                   Clinic Tanaman Hortikultura Indonesia
                 </strong>
               </div>
@@ -84,8 +89,8 @@ export default async function AboutPage() {
       />
 
       {profile.about || profile.history ? (
-        <section className={`${containerClass} py-14 sm:py-20`}>
-          <div
+        <section className={`${containerClass} py-12 sm:py-16`}>
+          <MotionStagger
             className={`grid grid-cols-1 gap-6 lg:gap-8 ${
               profile.about && profile.history
                 ? "lg:grid-cols-2"
@@ -93,76 +98,82 @@ export default async function AboutPage() {
             }`}
           >
             {profile.about ? (
-              <article className="flex flex-col gap-5 rounded-[26px] border border-[#e3e8e2] bg-white p-7 sm:p-9 dark:border-[#222c25] dark:bg-[#141b16]">
-                <div className="flex items-center gap-3">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#dff4dc] text-[#04430f] dark:bg-[#17301a] dark:text-[#98cf93]">
-                    <BookOpen aria-hidden="true" size={20} />
-                  </span>
-                  <div>
-                    <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
-                      Profil Perusahaan
-                    </p>
-                    <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                      Mengenal {name}
-                    </h2>
+              <MotionStaggerItem>
+                <article className="flex h-full flex-col gap-5 rounded-[26px] border border-border bg-surface p-7 sm:p-9">
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
+                      <BookOpen aria-hidden="true" size={20} />
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
+                        Profil Perusahaan
+                      </p>
+                      <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+                        Mengenal {name}
+                      </h2>
+                    </div>
                   </div>
-                </div>
-                <p className="text-base leading-8 whitespace-pre-line text-[#5d6b62] dark:text-[#9aa89f]">
-                  {profile.about}
-                </p>
-              </article>
+                  <p className="text-base leading-8 whitespace-pre-line text-text-muted">
+                    {profile.about}
+                  </p>
+                </article>
+              </MotionStaggerItem>
             ) : null}
 
             {profile.history ? (
-              <article className="flex flex-col gap-5 rounded-[26px] border border-[#e3e8e2] bg-[#f6f8f5] p-7 sm:p-9 dark:border-[#222c25] dark:bg-[#111813]">
-                <div className="flex items-center gap-3">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#e8e6d2] text-[#04430f] dark:bg-[#1d2118] dark:text-[#98cf93]">
-                    <History aria-hidden="true" size={20} />
-                  </span>
-                  <div>
-                    <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
-                      Perjalanan Kami
-                    </p>
-                    <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                      Sejarah
-                    </h2>
+              <MotionStaggerItem>
+                <article className="flex h-full flex-col gap-5 rounded-[26px] border border-border bg-surface-subtle p-7 sm:p-9">
+                  <div className="flex items-center gap-3">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-tone-sand text-primary">
+                      <History aria-hidden="true" size={20} />
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
+                        Perjalanan Kami
+                      </p>
+                      <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+                        Sejarah
+                      </h2>
+                    </div>
                   </div>
-                </div>
-                <p className="text-base leading-8 whitespace-pre-line text-[#5d6b62] dark:text-[#9aa89f]">
-                  {profile.history}
-                </p>
-              </article>
+                  <p className="text-base leading-8 whitespace-pre-line text-text-muted">
+                    {profile.history}
+                  </p>
+                </article>
+              </MotionStaggerItem>
             ) : (
-              <aside className="relative flex flex-col justify-between overflow-hidden rounded-[26px] bg-gradient-to-br from-[#dff4dc] via-[#c7eac2] to-[#a8d8a3] p-7 text-[#06260c] sm:p-9 dark:from-[#17301a] dark:via-[#122615] dark:to-[#0f2112] dark:text-[#e9f0ea]">
-                <span className="grid size-12 place-items-center rounded-2xl bg-white/70 text-[#04430f] dark:bg-white/10 dark:text-[#98cf93]">
-                  <Sprout aria-hidden="true" size={24} />
-                </span>
-                <div className="mt-8 space-y-2">
-                  <p className="text-xs font-semibold tracking-[0.17em] uppercase opacity-75">
-                    Komitmen CTHI
-                  </p>
-                  <h2 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
-                    Alam terjaga, petani berdaya.
-                  </h2>
-                  <p className="text-sm leading-relaxed opacity-85">
-                    Kami mendampingi petani dengan pendekatan holistik dari
-                    kesehatan tanah hingga panen yang bernilai.
-                  </p>
-                </div>
-              </aside>
+              <MotionStaggerItem>
+                <aside className="relative flex h-full flex-col justify-between overflow-hidden rounded-[26px] bg-tone-green p-7 text-tone-foreground sm:p-9">
+                  <span className="grid size-12 place-items-center rounded-2xl bg-tone-icon-bg text-primary">
+                    <Sprout aria-hidden="true" size={24} />
+                  </span>
+                  <div className="mt-8 space-y-2">
+                    <p className="text-xs font-semibold tracking-[0.17em] text-tone-muted uppercase">
+                      Komitmen CTHI
+                    </p>
+                    <h2 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
+                      Alam terjaga, petani berdaya.
+                    </h2>
+                    <p className="text-sm leading-relaxed text-tone-muted">
+                      Kami mendampingi petani dengan pendekatan holistik dari
+                      kesehatan tanah hingga panen yang bernilai.
+                    </p>
+                  </div>
+                </aside>
+              </MotionStaggerItem>
             )}
-          </div>
+          </MotionStagger>
         </section>
       ) : null}
 
       {profile.vision || profile.mission ? (
-        <section className="bg-[#f6f8f5] py-14 sm:py-20 dark:bg-[#111813]">
+        <section className="bg-surface-subtle py-12 sm:py-16">
           <div className={containerClass}>
             <div className="mb-8 flex flex-col gap-2.5">
-              <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                 Arah &amp; Prinsip
               </p>
-              <h2 className="text-3xl leading-[1.1] font-semibold tracking-tight sm:text-4xl lg:text-5xl">
+              <h2 className="text-3xl leading-[1.1] font-semibold tracking-tight text-text sm:text-4xl">
                 Visi dan misi kami
               </h2>
             </div>
@@ -173,38 +184,38 @@ export default async function AboutPage() {
               }`}
             >
               {profile.vision ? (
-                <article className="flex flex-col gap-4 rounded-[24px] bg-[#dff4dc] p-7 text-[#14201a] sm:p-9 dark:bg-[#17301a] dark:text-[#e9f0ea]">
+                <article className="flex flex-col gap-4 rounded-[24px] bg-tone-green p-7 text-tone-foreground sm:p-9">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="grid size-12 place-items-center rounded-[15px] bg-white/70 text-[#04430f] dark:bg-white/10 dark:text-[#98cf93]">
+                    <span className="grid size-12 place-items-center rounded-[15px] bg-tone-icon-bg text-primary">
                       <Eye aria-hidden="true" size={22} />
                     </span>
-                    <span className="text-xs font-semibold tracking-[0.14em] text-[#355a3b] uppercase dark:text-[#98cf93]">
+                    <span className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">
                       01 / Visi
                     </span>
                   </div>
                   <h3 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                     Visi
                   </h3>
-                  <p className="text-base leading-8 whitespace-pre-line text-[#364b3b] dark:text-[#c7d6ca]">
+                  <p className="text-base leading-8 whitespace-pre-line text-tone-muted">
                     {profile.vision}
                   </p>
                 </article>
               ) : null}
 
               {profile.mission ? (
-                <article className="flex flex-col gap-4 rounded-[24px] bg-[#e8e6d2] p-7 text-[#14201a] sm:p-9 dark:bg-[#1d2118] dark:text-[#e9f0ea]">
+                <article className="flex flex-col gap-4 rounded-[24px] bg-tone-sand p-7 text-tone-foreground sm:p-9">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="grid size-12 place-items-center rounded-[15px] bg-white/70 text-[#04430f] dark:bg-white/10 dark:text-[#98cf93]">
+                    <span className="grid size-12 place-items-center rounded-[15px] bg-tone-icon-bg text-primary">
                       <Target aria-hidden="true" size={22} />
                     </span>
-                    <span className="text-xs font-semibold tracking-[0.14em] text-[#48604d] uppercase dark:text-[#b7c4ba]">
+                    <span className="text-xs font-semibold tracking-[0.14em] text-tone-muted uppercase">
                       02 / Misi
                     </span>
                   </div>
                   <h3 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                     Misi
                   </h3>
-                  <p className="text-base leading-8 whitespace-pre-line text-[#46564a] dark:text-[#c7d6ca]">
+                  <p className="text-base leading-8 whitespace-pre-line text-tone-muted">
                     {profile.mission}
                   </p>
                 </article>
@@ -215,19 +226,19 @@ export default async function AboutPage() {
       ) : null}
 
       {hasFounder ? (
-        <section className={`${containerClass} py-14 sm:py-20`}>
+        <section className={`${containerClass} py-12 sm:py-16`}>
           <div className="mb-8 flex flex-col gap-2.5">
-            <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+            <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
               Pendiri {name}
             </p>
-            <h2 className="text-3xl leading-[1.1] font-semibold tracking-tight sm:text-4xl lg:text-5xl">
+            <h2 className="text-3xl leading-[1.1] font-semibold tracking-tight text-text sm:text-4xl">
               Profil Founder
             </h2>
           </div>
 
-          <article className="grid grid-cols-1 gap-7 rounded-[28px] border border-[#e3e8e2] bg-white p-6 shadow-[0_14px_38px_rgb(15_61_46/5%)] sm:grid-cols-[15rem_1fr] sm:items-start sm:p-8 lg:gap-10 lg:p-10 dark:border-[#222c25] dark:bg-[#141b16]">
+          <article className="grid grid-cols-1 gap-7 rounded-[28px] border border-border bg-surface p-6 shadow-surface sm:grid-cols-[15rem_1fr] sm:items-start sm:p-8 lg:gap-10 lg:p-10">
             {profile.founder_photo_url ? (
-              <div className="relative mx-auto aspect-square w-full max-w-60 overflow-hidden rounded-[22px] bg-[#f6f8f5] sm:mx-0 dark:bg-[#1a241d]">
+              <div className="relative mx-auto aspect-square w-full max-w-60 overflow-hidden rounded-[22px] bg-surface-subtle sm:mx-0">
                 <Image
                   alt={`Foto ${profile.founder_name || "founder"}`}
                   className="object-cover"
@@ -239,18 +250,18 @@ export default async function AboutPage() {
             ) : null}
             <div className="flex flex-col items-start gap-3">
               {profile.founder_position ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dff4dc] px-3.5 py-1 text-xs font-semibold text-[#06260c] dark:bg-[#17301a] dark:text-[#98cf93]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3.5 py-1 text-xs font-semibold text-primary-soft-foreground">
                   <Leaf aria-hidden="true" size={13} />
                   {profile.founder_position}
                 </span>
               ) : null}
               {profile.founder_name ? (
-                <h3 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                <h3 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
                   {profile.founder_name}
                 </h3>
               ) : null}
               {profile.founder_bio ? (
-                <p className="mt-1 text-base leading-8 whitespace-pre-line text-[#5d6b62] dark:text-[#9aa89f]">
+                <p className="mt-1 text-base leading-8 whitespace-pre-line text-text-muted">
                   {profile.founder_bio}
                 </p>
               ) : null}
@@ -260,24 +271,22 @@ export default async function AboutPage() {
       ) : null}
 
       {members.length ? (
-        <section className="bg-[#f6f8f5] py-14 sm:py-20 dark:bg-[#111813]">
+        <section className="bg-surface-subtle py-12 sm:py-16">
           <div className={containerClass}>
-            <div className="mb-8 flex flex-col gap-2.5">
-              <p className="text-xs font-semibold tracking-[0.17em] text-[#0a5a1a] uppercase dark:text-[#98cf93]">
+            <MotionFadeIn className="mb-8 flex flex-col gap-2.5">
+              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                 Orang-orang di balik {name}
               </p>
-              <h2 className="text-3xl leading-[1.1] font-semibold tracking-tight sm:text-4xl lg:text-5xl">
+              <h2 className="text-3xl leading-[1.1] font-semibold tracking-tight text-text sm:text-4xl">
                 Tim Kami
               </h2>
-            </div>
+            </MotionFadeIn>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <MotionStagger className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {members.map((member) => (
-                <article
-                  className="group flex flex-col overflow-hidden rounded-[22px] border border-[#e3e8e2] bg-white transition duration-200 hover:-translate-y-1 hover:border-[#0a5a1a]/30 hover:shadow-[0_18px_40px_rgb(15_61_46/10%)] dark:border-[#222c25] dark:bg-[#141b16]"
-                  key={member.id}
-                >
-                  <div className="relative aspect-[4/3] overflow-hidden bg-[#f6f8f5] dark:bg-[#1a241d]">
+                <MotionStaggerItem key={member.id}>
+                  <article className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-border bg-surface transition duration-200 hover:-translate-y-1 hover:border-primary/35 hover:shadow-card-hover">
+                  <div className="relative aspect-[4/3] overflow-hidden bg-surface-subtle">
                     {member.photo_url ? (
                       <Image
                         alt={`Foto ${member.name}`}
@@ -289,7 +298,7 @@ export default async function AboutPage() {
                     ) : (
                       <div
                         aria-hidden="true"
-                        className="flex h-full items-center justify-center bg-gradient-to-br from-[#dff4dc] to-[#b8e2b3] text-5xl font-bold text-[#04430f]/75 dark:from-[#17301a] dark:to-[#0f2112] dark:text-[#98cf93]"
+                        className="flex h-full items-center justify-center bg-gradient-to-br from-primary-soft to-hero-sky-top text-5xl font-bold text-primary-soft-foreground"
                       >
                         {member.name.charAt(0).toUpperCase()}
                       </div>
@@ -297,26 +306,26 @@ export default async function AboutPage() {
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-5 sm:p-6">
                     {member.position ? (
-                      <span className="w-fit rounded-full bg-[#dff4dc] px-3 py-0.5 text-xs font-semibold text-[#06260c] dark:bg-[#17301a] dark:text-[#98cf93]">
+                      <span className="w-fit rounded-full bg-primary-soft px-3 py-0.5 text-xs font-semibold text-primary-soft-foreground">
                         {member.position}
                       </span>
                     ) : null}
-                    <h3 className="text-lg font-semibold tracking-tight sm:text-xl">
+                    <h3 className="text-lg font-semibold tracking-tight text-text sm:text-xl">
                       {member.name}
                     </h3>
                     {member.bio ? (
-                      <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-[#5d6b62] dark:text-[#9aa89f]">
+                      <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-text-muted">
                         {member.bio}
                       </p>
                     ) : null}
                   </div>
                 </article>
+                </MotionStaggerItem>
               ))}
-            </div>
+            </MotionStagger>
           </div>
         </section>
       ) : null}
-
     </main>
   )
 }

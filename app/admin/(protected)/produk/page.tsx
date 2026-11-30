@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { requireStaff } from "@/lib/auth"
+import { parseProductImages } from "@/lib/product-images"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 const pageSize = 10
@@ -91,7 +92,7 @@ export default async function AdminProductsPage({
       </header>
 
       <form
-        className="grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-[0_10px_28px_rgb(20_32_26/4%)] sm:grid-cols-[1fr_12rem_auto] max-[560px]:max-w-full"
+        className="shadow-surface grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 sm:grid-cols-[1fr_12rem_auto] max-[560px]:max-w-full"
         method="get"
       >
         <input
@@ -117,7 +118,7 @@ export default async function AdminProductsPage({
         </Button>
       </form>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_10px_28px_rgb(20_32_26/4%)] max-[560px]:max-w-full">
+      <div className="shadow-surface overflow-hidden rounded-xl border border-border bg-card max-[560px]:max-w-full">
         <Table>
           <TableHeader>
             <TableRow>
@@ -134,17 +135,28 @@ export default async function AdminProductsPage({
                 <TableRow key={product.id}>
                   <TableCell className="max-w-72 whitespace-normal">
                     <div className="flex items-center gap-3">
-                      <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted">
-                        {product.image_url ? (
-                          <Image
-                            alt=""
-                            className="object-cover"
-                            fill
-                            sizes="56px"
-                            src={product.image_url}
-                          />
-                        ) : null}
-                      </div>
+                      {(() => {
+                        const images = parseProductImages(product.image_url)
+                        const primaryImage = images[0] ?? null
+                        return (
+                          <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted">
+                            {primaryImage ? (
+                              <Image
+                                alt=""
+                                className="object-cover"
+                                fill
+                                sizes="56px"
+                                src={primaryImage}
+                              />
+                            ) : null}
+                            {images.length > 1 ? (
+                              <span className="absolute bottom-0.5 right-0.5 rounded bg-surface/90 px-1 text-[10px] font-semibold text-text shadow-xs">
+                                {images.length}
+                              </span>
+                            ) : null}
+                          </div>
+                        )
+                      })()}
                       <span className="font-medium">{product.name}</span>
                     </div>
                   </TableCell>

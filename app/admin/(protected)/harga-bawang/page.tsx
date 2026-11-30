@@ -38,7 +38,7 @@ export default async function AdminOnionPricesPage() {
           admin dapat mengelola daftar ini.
         </p>
       </header>
-      <div className="rounded-xl border bg-card p-4 shadow-[0_10px_28px_rgb(20_32_26/4%)] sm:p-6">
+      <div className="shadow-surface rounded-xl border bg-card p-4 sm:p-6">
         <OnionPriceManager
           board={parsed.data}
           todayDate={new Intl.DateTimeFormat("sv-SE", {

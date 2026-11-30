@@ -67,11 +67,13 @@ export type PublicActivity = z.infer<typeof publicActivitySchema> & {
 async function fetchPublicRows<Row>(
   query: URLSearchParams,
   schema: z.ZodType<Row>,
-  range?: { from: number; to: number }
+  range?: { from: number; to: number },
+  onError?: (status: number, body: string) => never | void
 ) {
   return fetchPublicTable("activities", query, schema, "activities", {
     range,
     errorMessage: "Daftar kegiatan tidak dapat dimuat.",
+    onError,
   })
 }
 
@@ -156,14 +158,42 @@ export async function getPublicActivityYears() {
 }
 
 export async function getPublicActivityBySlug(slug: string) {
-  const query = new URLSearchParams({
-    select:
-      "id,title,slug,event_date,location,description,cover_url,video_url,status,created_at,activity_photos(id,photo_path,caption,sort_order),activity_products(product_id,products(id,name,slug,summary,image_url,price))",
-    slug: `eq.${slug}`,
-    status: "eq.published",
-    "activity_photos.order": "sort_order.asc",
-    limit: "1",
-  })
-  const { data } = await fetchPublicRows(query, publicActivitySchema)
-  return data[0] ? mapActivity(data[0]) : null
+  const baseSelect =
+    "id,title,slug,event_date,location,description,cover_url,video_url,status,created_at,activity_photos(id,photo_path,caption,sort_order)"
+  const fullSelect = `${baseSelect},activity_products(product_id,products(id,name,slug,summary,image_url,price))`
+
+  const buildQuery = (select: string) =>
+    new URLSearchParams({
+      select,
+      slug: `eq.${slug}`,
+      status: "eq.published",
+      "activity_photos.order": "sort_order.asc",
+      limit: "1",
+    })
+
+  try {
+    const { data } = await fetchPublicRows(
+      buildQuery(fullSelect),
+      publicActivitySchema,
+      undefined,
+      (_status, body) => {
+        if (body.includes("activity_products")) {
+          throw new Error("MISSING_ACTIVITY_PRODUCTS_RELATION")
+        }
+      }
+    )
+    return data[0] ? mapActivity(data[0]) : null
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "MISSING_ACTIVITY_PRODUCTS_RELATION"
+    ) {
+      const { data } = await fetchPublicRows(
+        buildQuery(baseSelect),
+        publicActivitySchema
+      )
+      return data[0] ? mapActivity(data[0]) : null
+    }
+    throw error
+  }
 }
