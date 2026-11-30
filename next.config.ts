@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     remotePatterns: supabaseImagePattern ? [supabaseImagePattern] : [],
   },
   experimental: {
+    agentUpgrade: "security",
     serverActions: {
       bodySizeLimit: "12mb",
     },
