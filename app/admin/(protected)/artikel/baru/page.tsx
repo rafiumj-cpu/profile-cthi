@@ -1,4 +1,4 @@
-import { ArticleForm } from "@/components/article-form"
+import { ArticleForm } from "../_components/article-form"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 

@@ -1,8 +1,8 @@
 import Link from "next/link"
 import { z } from "zod"
 
-import { ActivityCreateDialog } from "@/components/activity-create-dialog"
-import { DeleteActivityButton } from "@/components/activity-list-actions"
+import { ActivityCreateDialog } from "./_components/activity-create-dialog"
+import { DeleteActivityButton } from "./_components/activity-list-actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -53,11 +53,59 @@ export default async function AdminActivitiesPage({
     .range((page - 1) * pageSize, page * pageSize - 1)
   if (q) query = query.ilike("title", `%${q}%`)
   if (statusValue) query = query.eq("status", statusValue)
-  const { data: activities, count, error } = await query
+  const [
+    { data: products, error: productsError },
+    { data: activities, count, error },
+  ] = await Promise.all([
+    supabase
+      .from("products")
+      .select("id,name")
+      .is("deleted_at", null)
+      .order("name"),
+    query,
+  ])
 
+  if (productsError) {
+    console.error("Failed to load products for activity form", productsError)
+    throw new Error("Daftar produk tidak dapat dimuat.")
+  }
   if (error) {
     console.error("Failed to load admin activities", error)
     throw new Error("Daftar kegiatan tidak dapat dimuat.")
+  }
+
+  const { data: activityProducts, error: activityProductsError } =
+    activities.length
+      ? await supabase
+          .from("activity_products")
+          .select("activity_id,product_id")
+          .in(
+            "activity_id",
+            activities.map((activity) => activity.id)
+          )
+      : { data: [], error: null }
+
+  if (activityProductsError) {
+    console.error(
+      "Failed to load products linked to activities",
+      activityProductsError
+    )
+    throw new Error("Produk terkait kegiatan tidak dapat dimuat.")
+  }
+
+  const productNames = new Map(
+    products.map((product) => [product.id, product.name])
+  )
+  const productsByActivity = new Map<
+    string,
+    Array<{ id: string; name: string }>
+  >()
+  for (const assignment of activityProducts) {
+    const name = productNames.get(assignment.product_id)
+    if (!name) continue
+    const linkedProducts = productsByActivity.get(assignment.activity_id) ?? []
+    linkedProducts.push({ id: assignment.product_id, name })
+    productsByActivity.set(assignment.activity_id, linkedProducts)
   }
 
   const total = count ?? 0
@@ -71,14 +119,14 @@ export default async function AdminActivitiesPage({
             Dokumentasi Kegiatan
           </h1>
           <p className="mt-1 text-muted-foreground">
-            Kelola informasi kegiatan, foto galeri, dan publikasi.
+            Kelola kegiatan, produk terkait, dokumentasi foto, dan publikasi.
           </p>
         </div>
-        <ActivityCreateDialog />
+        <ActivityCreateDialog products={products} />
       </header>
 
       <form
-        className="grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-[0_10px_28px_rgb(20_32_26/4%)] md:grid-cols-[1fr_12rem_auto] max-[560px]:max-w-full"
+        className="grid gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-[0_10px_28px_rgb(20_32_26/4%)] max-[560px]:max-w-full md:grid-cols-[1fr_12rem_auto]"
         method="get"
       >
         <input
@@ -109,6 +157,7 @@ export default async function AdminActivitiesPage({
             <TableRow>
               <TableHead>Judul</TableHead>
               <TableHead>Tanggal</TableHead>
+              <TableHead>Produk terkait</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Slug</TableHead>
               <TableHead className="text-right">Aksi</TableHead>
@@ -116,61 +165,79 @@ export default async function AdminActivitiesPage({
           </TableHeader>
           <TableBody>
             {activities.length ? (
-              activities.map((activity) => (
-                <TableRow key={activity.id}>
-                  <TableCell className="max-w-72 font-medium whitespace-normal">
-                    {activity.title}
-                  </TableCell>
-                  <TableCell>
-                    {new Date(
-                      `${activity.event_date}T00:00:00`
-                    ).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        activity.status === "published"
-                          ? "default"
-                          : "secondary"
-                      }
-                    >
-                      {activity.status}
-                    </Badge>
-                    {!activity.cover_url && activity.status === "draft" ? (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Sampul belum dipilih
-                      </p>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="max-w-48 truncate text-muted-foreground">
-                    {activity.slug}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        nativeButton={false}
-                        render={
-                          <Link href={`/admin/kegiatan/${activity.id}`} />
+              activities.map((activity) => {
+                const relatedProducts =
+                  productsByActivity.get(activity.id) ?? []
+
+                return (
+                  <TableRow key={activity.id}>
+                    <TableCell className="max-w-72 font-medium whitespace-normal">
+                      {activity.title}
+                    </TableCell>
+                    <TableCell>
+                      {new Date(
+                        `${activity.event_date}T00:00:00`
+                      ).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </TableCell>
+                    <TableCell className="max-w-64 whitespace-normal">
+                      {relatedProducts.length ? (
+                        <div className="flex flex-wrap gap-1">
+                          {relatedProducts.map((product) => (
+                            <Badge key={product.id} variant="secondary">
+                              {product.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          activity.status === "published"
+                            ? "default"
+                            : "secondary"
                         }
-                        size="sm"
-                        variant="outline"
                       >
-                        Ubah
-                      </Button>
-                      <DeleteActivityButton activityId={activity.id} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+                        {activity.status}
+                      </Badge>
+                      {!activity.cover_url && activity.status === "draft" ? (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Sampul belum dipilih
+                        </p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="max-w-48 truncate text-muted-foreground">
+                      {activity.slug}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          nativeButton={false}
+                          render={
+                            <Link href={`/admin/kegiatan/${activity.id}`} />
+                          }
+                          size="sm"
+                          variant="outline"
+                        >
+                          Ubah
+                        </Button>
+                        <DeleteActivityButton activityId={activity.id} />
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
             ) : (
               <TableRow>
                 <TableCell
                   className="py-10 text-center text-muted-foreground"
-                  colSpan={5}
+                  colSpan={6}
                 >
                   Belum ada kegiatan.
                 </TableCell>

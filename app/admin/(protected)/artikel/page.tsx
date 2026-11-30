@@ -1,10 +1,10 @@
 import Link from "next/link"
 
-import { ArticleCreateDialog } from "@/components/article-create-dialog"
+import { ArticleCreateDialog } from "./_components/article-create-dialog"
 import {
   DeleteArticleButton,
   RestoreArticleButton,
-} from "@/components/article-list-actions"
+} from "./_components/article-list-actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {

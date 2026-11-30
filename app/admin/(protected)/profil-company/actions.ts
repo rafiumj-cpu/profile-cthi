@@ -4,7 +4,13 @@ import { revalidatePath, updateTag } from "next/cache"
 import { z } from "zod"
 
 import { requireStaff } from "@/lib/auth"
-import { getSupabasePublicEnv } from "@/lib/env"
+import {
+  extractMediaStoragePath,
+  getImageExtension,
+  MediaValidationError,
+  validateImageFile,
+} from "@/lib/media"
+import { MAX_COMPANY_ABOUT_GALLERY_IMAGES } from "@/lib/company-gallery"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 export type CompanyActionState = {
@@ -51,16 +57,25 @@ const optionalUrl = z.preprocess(
     .nullable()
 )
 
-const companyProfileSchema = z.object({
+const identitySchema = z.object({
   name: z.string().trim().min(1, "Nama company wajib diisi.").max(160),
   tagline: optionalText,
   about: optionalText,
+})
+
+const profileSectionSchema = z.object({
   vision: optionalText,
   mission: optionalText,
   history: optionalText,
+})
+
+const founderSchema = z.object({
   founder_name: optionalPersonName,
   founder_position: optionalPersonName,
   founder_bio: optionalBiography,
+})
+
+const contactSchema = z.object({
   address: optionalText,
   email: optionalEmail,
   phone: optionalPhone,
@@ -70,7 +85,17 @@ const companyProfileSchema = z.object({
   facebook: optionalUrl,
   linkedin: optionalUrl,
   youtube: optionalUrl,
+  tiktok: optionalUrl,
+  komunitas: optionalUrl,
 })
+
+const companyAboutGallerySchema = z
+  .array(
+    z
+      .url()
+      .refine((value) => ["http:", "https:"].includes(new URL(value).protocol))
+  )
+  .max(MAX_COMPANY_ABOUT_GALLERY_IMAGES)
 
 const teamMemberSchema = z.object({
   name: z.string().trim().min(1, "Nama anggota wajib diisi.").max(160),
@@ -87,68 +112,33 @@ const teamMemberSchema = z.object({
 
 const teamMemberIdSchema = z.uuid()
 
-const imageTypes = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-} as const
-
 type UploadedImage = {
   path: string
   publicUrl: string
 }
 
+export type CompanyGalleryActionResult = {
+  error?: string
+  gallery?: string[]
+  message?: string
+}
+
 class CompanyMediaError extends Error {}
 
 async function getOptionalImage(formData: FormData, key: string) {
-  const value = formData.get(key)
-  if (value === null || typeof value === "string" || value.size === 0) {
-    return null
+  try {
+    return await validateImageFile(formData.get(key))
+  } catch (error) {
+    if (error instanceof MediaValidationError) {
+      throw new CompanyMediaError(error.message)
+    }
+    throw error
   }
-
-  if (
-    !(value instanceof File) ||
-    !Object.hasOwn(imageTypes, value.type) ||
-    value.size > 5 * 1024 * 1024
-  ) {
-    throw new CompanyMediaError(
-      "Pilih gambar JPG, PNG, atau WebP maksimal 5 MB."
-    )
-  }
-
-  const signature = new Uint8Array(await value.slice(0, 12).arrayBuffer())
-  const isJpeg =
-    value.type === "image/jpeg" &&
-    signature[0] === 0xff &&
-    signature[1] === 0xd8 &&
-    signature[2] === 0xff
-  const isPng =
-    value.type === "image/png" &&
-    signature[0] === 0x89 &&
-    signature[1] === 0x50 &&
-    signature[2] === 0x4e &&
-    signature[3] === 0x47 &&
-    signature[4] === 0x0d &&
-    signature[5] === 0x0a &&
-    signature[6] === 0x1a &&
-    signature[7] === 0x0a
-  const isWebp =
-    value.type === "image/webp" &&
-    String.fromCharCode(...signature.slice(0, 4)) === "RIFF" &&
-    String.fromCharCode(...signature.slice(8, 12)) === "WEBP"
-
-  if (!isJpeg && !isPng && !isWebp) {
-    throw new CompanyMediaError(
-      "Isi file bukan gambar JPG, PNG, atau WebP yang valid."
-    )
-  }
-
-  return value
 }
 
 async function uploadCompanyImage(file: File): Promise<UploadedImage> {
   const supabase = await createSupabaseServerClient()
-  const extension = imageTypes[file.type as keyof typeof imageTypes]
+  const extension = getImageExtension(file)
   const path = `company/${crypto.randomUUID()}.${extension}`
   const { data, error } = await supabase.storage
     .from("media")
@@ -196,36 +186,58 @@ async function removeNewImageAfterFailure(image: UploadedImage | null) {
 }
 
 function getCompanyImagePath(publicUrl: string | null) {
-  if (!publicUrl) {
+  return extractMediaStoragePath(publicUrl, "company")
+}
+
+async function readCompanyAboutGallery(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>
+) {
+  const { data, error } = await supabase
+    .from("company_profile")
+    .select("about_gallery")
+    .eq("id", 1)
+    .single()
+
+  if (error || !data) {
+    console.error("Failed to read company about gallery", error)
     return null
   }
 
-  const { NEXT_PUBLIC_SUPABASE_URL } = getSupabasePublicEnv()
-  const expectedOrigin = new URL(NEXT_PUBLIC_SUPABASE_URL).origin
-  const parsedUrl = z.url().safeParse(publicUrl)
-  if (!parsedUrl.success) {
-    console.error("Refusing to remove company media with an invalid URL")
+  const parsed = companyAboutGallerySchema.safeParse(data.about_gallery)
+  if (!parsed.success) {
+    console.error("Company about gallery has an invalid shape", parsed.error)
     return null
   }
 
-  const url = new URL(parsedUrl.data)
-  const storagePrefix = "/storage/v1/object/public/media/"
+  return parsed.data
+}
 
+async function saveCompanyAboutGallery(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  gallery: string[]
+) {
+  const { data, error } = await supabase
+    .from("company_profile")
+    .update({ about_gallery: gallery })
+    .eq("id", 1)
+    .select("about_gallery")
+    .single()
+
+  if (error || !data) {
+    console.error("Failed to save company about gallery", error)
+    return false
+  }
+
+  const parsed = companyAboutGallerySchema.safeParse(data.about_gallery)
   if (
-    url.origin !== expectedOrigin ||
-    !url.pathname.startsWith(storagePrefix)
+    !parsed.success ||
+    JSON.stringify(parsed.data) !== JSON.stringify(gallery)
   ) {
-    return null
+    console.error("Saved company about gallery does not match submitted values")
+    return false
   }
 
-  const path = url.pathname.slice(storagePrefix.length)
-
-  if (!path.startsWith("company/") || path.includes("%")) {
-    console.error("Refusing to remove a company image outside company folder")
-    return null
-  }
-
-  return path
+  return true
 }
 
 function refreshCompanyPages() {
@@ -233,56 +245,40 @@ function refreshCompanyPages() {
   updateTag("company-team")
   revalidatePath("/")
   revalidatePath("/tentang")
-  revalidatePath("/admin/profil-company")
+  revalidatePath("/kontak")
+  revalidatePath("/produk")
+  revalidatePath("/kegiatan")
+  revalidatePath("/artikel")
+  revalidatePath("/admin/login")
+  revalidatePath("/admin/profil-company", "layout")
 }
 
-export async function saveCompanyProfile(
+export async function saveCompanyIdentity(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
   await requireStaff()
 
-  const parsed = companyProfileSchema.safeParse({
+  const parsed = identitySchema.safeParse({
     name: formData.get("name"),
     tagline: formData.get("tagline"),
     about: formData.get("about"),
-    vision: formData.get("vision"),
-    mission: formData.get("mission"),
-    history: formData.get("history"),
-    founder_name: formData.get("founder_name"),
-    founder_position: formData.get("founder_position"),
-    founder_bio: formData.get("founder_bio"),
-    address: formData.get("address"),
-    email: formData.get("email"),
-    phone: formData.get("phone"),
-    whatsapp: formData.get("whatsapp"),
-    website: formData.get("website"),
-    instagram: formData.get("instagram"),
-    facebook: formData.get("facebook"),
-    linkedin: formData.get("linkedin"),
-    youtube: formData.get("youtube"),
   })
 
   if (!parsed.success) {
     return {
       message:
         parsed.error.issues[0]?.message ??
-        "Periksa kembali data profil company.",
+        "Periksa kembali data identitas perusahaan.",
     }
   }
 
   let newLogo: UploadedImage | null = null
-  let newFounderPhoto: UploadedImage | null = null
   try {
     const logoFile = await getOptionalImage(formData, "logo")
     newLogo = logoFile ? await uploadCompanyImage(logoFile) : null
-    const founderPhotoFile = await getOptionalImage(formData, "founder_photo")
-    newFounderPhoto = founderPhotoFile
-      ? await uploadCompanyImage(founderPhotoFile)
-      : null
   } catch (error) {
-    await removeNewImageAfterFailure(newLogo ?? null)
-    await removeNewImageAfterFailure(newFounderPhoto ?? null)
+    await removeNewImageAfterFailure(newLogo)
     if (error instanceof CompanyMediaError) {
       return { message: error.message }
     }
@@ -292,54 +288,30 @@ export async function saveCompanyProfile(
   const supabase = await createSupabaseServerClient()
   const { data: oldProfile, error: readError } = await supabase
     .from("company_profile")
-    .select("logo_url, founder_photo_url")
+    .select("logo_url")
     .eq("id", 1)
     .single()
 
   if (readError) {
     console.error("Failed to read current company profile", readError)
     await removeNewImageAfterFailure(newLogo)
-    await removeNewImageAfterFailure(newFounderPhoto)
-    return { message: "Profil company saat ini tidak dapat dibaca." }
+    return { message: "Data identitas saat ini tidak dapat dibaca." }
   }
 
-  const { error } = await supabase.from("company_profile").upsert(
-    {
-      id: 1,
+  const { error } = await supabase
+    .from("company_profile")
+    .update({
       name: parsed.data.name,
       tagline: parsed.data.tagline,
       about: parsed.data.about,
-      vision: parsed.data.vision,
-      mission: parsed.data.mission,
-      history: parsed.data.history,
-      founder_name: parsed.data.founder_name,
-      founder_position: parsed.data.founder_position,
-      founder_bio: parsed.data.founder_bio,
-      address: parsed.data.address,
-      email: parsed.data.email,
-      phone: parsed.data.phone,
-      whatsapp: parsed.data.whatsapp,
       logo_url: newLogo?.publicUrl ?? oldProfile.logo_url,
-      founder_photo_url:
-        newFounderPhoto?.publicUrl ?? oldProfile.founder_photo_url,
-      social_links: Object.fromEntries(
-        Object.entries({
-          website: parsed.data.website,
-          instagram: parsed.data.instagram,
-          facebook: parsed.data.facebook,
-          linkedin: parsed.data.linkedin,
-          youtube: parsed.data.youtube,
-        }).filter(([, value]) => value !== null)
-      ),
-    },
-    { onConflict: "id" }
-  )
+    })
+    .eq("id", 1)
 
   if (error) {
-    console.error("Failed to save company profile", error)
+    console.error("Failed to save company identity", error)
     await removeNewImageAfterFailure(newLogo)
-    await removeNewImageAfterFailure(newFounderPhoto)
-    return { message: "Profil company tidak dapat disimpan. Coba lagi." }
+    return { message: "Identitas perusahaan tidak dapat disimpan. Coba lagi." }
   }
 
   refreshCompanyPages()
@@ -350,10 +322,120 @@ export async function saveCompanyProfile(
       return {
         success: true,
         message:
-          "Profil tersimpan, tetapi logo lama gagal dihapus dari Storage.",
+          "Identitas tersimpan, tetapi logo lama gagal dihapus dari Storage.",
       }
     }
   }
+
+  return { success: true, message: "Identitas perusahaan berhasil disimpan." }
+}
+
+export async function saveCompanyProfileSection(
+  _previousState: CompanyActionState,
+  formData: FormData
+): Promise<CompanyActionState> {
+  await requireStaff()
+
+  const parsed = profileSectionSchema.safeParse({
+    vision: formData.get("vision"),
+    mission: formData.get("mission"),
+    history: formData.get("history"),
+  })
+
+  if (!parsed.success) {
+    return {
+      message:
+        parsed.error.issues[0]?.message ?? "Periksa kembali data profil.",
+    }
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const { error } = await supabase
+    .from("company_profile")
+    .update({
+      vision: parsed.data.vision,
+      mission: parsed.data.mission,
+      history: parsed.data.history,
+    })
+    .eq("id", 1)
+
+  if (error) {
+    console.error("Failed to save company vision/mission/history", error)
+    return { message: "Data profil tidak dapat disimpan. Coba lagi." }
+  }
+
+  refreshCompanyPages()
+  return {
+    success: true,
+    message: "Visi, misi, dan sejarah berhasil disimpan.",
+  }
+}
+
+export async function saveCompanyFounder(
+  _previousState: CompanyActionState,
+  formData: FormData
+): Promise<CompanyActionState> {
+  await requireStaff()
+
+  const parsed = founderSchema.safeParse({
+    founder_name: formData.get("founder_name"),
+    founder_position: formData.get("founder_position"),
+    founder_bio: formData.get("founder_bio"),
+  })
+
+  if (!parsed.success) {
+    return {
+      message:
+        parsed.error.issues[0]?.message ??
+        "Periksa kembali data profil founder.",
+    }
+  }
+
+  let newFounderPhoto: UploadedImage | null = null
+  try {
+    const founderPhotoFile = await getOptionalImage(formData, "founder_photo")
+    newFounderPhoto = founderPhotoFile
+      ? await uploadCompanyImage(founderPhotoFile)
+      : null
+  } catch (error) {
+    await removeNewImageAfterFailure(newFounderPhoto)
+    if (error instanceof CompanyMediaError) {
+      return { message: error.message }
+    }
+    throw error
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const { data: oldProfile, error: readError } = await supabase
+    .from("company_profile")
+    .select("founder_photo_url")
+    .eq("id", 1)
+    .single()
+
+  if (readError) {
+    console.error("Failed to read current founder photo", readError)
+    await removeNewImageAfterFailure(newFounderPhoto)
+    return { message: "Data founder saat ini tidak dapat dibaca." }
+  }
+
+  const { error } = await supabase
+    .from("company_profile")
+    .update({
+      founder_name: parsed.data.founder_name,
+      founder_position: parsed.data.founder_position,
+      founder_bio: parsed.data.founder_bio,
+      founder_photo_url:
+        newFounderPhoto?.publicUrl ?? oldProfile.founder_photo_url,
+    })
+    .eq("id", 1)
+
+  if (error) {
+    console.error("Failed to save founder profile", error)
+    await removeNewImageAfterFailure(newFounderPhoto)
+    return { message: "Profil founder tidak dapat disimpan. Coba lagi." }
+  }
+
+  refreshCompanyPages()
 
   if (newFounderPhoto) {
     const oldFounderPhotoPath = getCompanyImagePath(
@@ -366,12 +448,253 @@ export async function saveCompanyProfile(
       return {
         success: true,
         message:
-          "Profil tersimpan, tetapi foto founder lama gagal dihapus dari Storage.",
+          "Profil founder tersimpan, tetapi foto lama gagal dihapus dari Storage.",
       }
     }
   }
 
-  return { success: true, message: "Profil company berhasil disimpan." }
+  return { success: true, message: "Profil founder berhasil disimpan." }
+}
+
+export async function saveCompanyContact(
+  _previousState: CompanyActionState,
+  formData: FormData
+): Promise<CompanyActionState> {
+  await requireStaff()
+
+  const parsed = contactSchema.safeParse({
+    address: formData.get("address"),
+    email: formData.get("email"),
+    phone: formData.get("phone"),
+    whatsapp: formData.get("whatsapp"),
+    website: formData.get("website"),
+    instagram: formData.get("instagram"),
+    facebook: formData.get("facebook"),
+    linkedin: formData.get("linkedin"),
+    youtube: formData.get("youtube"),
+    tiktok: formData.get("tiktok"),
+    komunitas: formData.get("komunitas"),
+  })
+
+  if (!parsed.success) {
+    return {
+      message:
+        parsed.error.issues[0]?.message ??
+        "Periksa kembali data kontak dan media sosial.",
+    }
+  }
+
+  const socialLinks = Object.fromEntries(
+    Object.entries({
+      website: parsed.data.website,
+      instagram: parsed.data.instagram,
+      facebook: parsed.data.facebook,
+      linkedin: parsed.data.linkedin,
+      youtube: parsed.data.youtube,
+      tiktok: parsed.data.tiktok,
+      komunitas: parsed.data.komunitas,
+    }).filter(([, value]) => value !== null)
+  )
+
+  const supabase = await createSupabaseServerClient()
+  const { data: savedProfile, error } = await supabase
+    .from("company_profile")
+    .update({
+      address: parsed.data.address,
+      email: parsed.data.email,
+      phone: parsed.data.phone,
+      whatsapp: parsed.data.whatsapp,
+      social_links: socialLinks,
+    })
+    .eq("id", 1)
+    .select("social_links")
+    .single()
+
+  if (error) {
+    console.error("Failed to save company contact", error)
+    return { message: "Informasi kontak tidak dapat disimpan. Coba lagi." }
+  }
+
+  const savedSocialLinks = z
+    .record(z.string(), z.string())
+    .safeParse(savedProfile.social_links)
+  if (
+    !savedSocialLinks.success ||
+    Object.keys(savedSocialLinks.data).length !==
+      Object.keys(socialLinks).length ||
+    Object.entries(socialLinks).some(
+      ([key, value]) => savedSocialLinks.data[key] !== value
+    )
+  ) {
+    console.error("Saved company social links do not match submitted values")
+    return {
+      message:
+        "Penyimpanan media sosial belum terkonfirmasi. Muat ulang halaman dan coba lagi.",
+    }
+  }
+
+  refreshCompanyPages()
+  return {
+    success: true,
+    message: "Informasi kontak dan media sosial berhasil disimpan.",
+  }
+}
+
+export async function uploadCompanyAboutPhoto(
+  formData: FormData
+): Promise<CompanyGalleryActionResult> {
+  await requireStaff()
+
+  let file: File | null
+  try {
+    file = await getOptionalImage(formData, "photo")
+  } catch (error) {
+    if (error instanceof CompanyMediaError) {
+      return { error: error.message }
+    }
+    throw error
+  }
+
+  if (!file) {
+    return { error: "Pilih foto terlebih dahulu." }
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const currentGallery = await readCompanyAboutGallery(supabase)
+  if (!currentGallery) {
+    return { error: "Galeri tidak dapat dimuat. Muat ulang halaman." }
+  }
+  if (currentGallery.length >= MAX_COMPANY_ABOUT_GALLERY_IMAGES) {
+    return {
+      error: `Galeri sudah mencapai batas ${MAX_COMPANY_ABOUT_GALLERY_IMAGES} foto.`,
+    }
+  }
+
+  const path = `company/about-gallery/${crypto.randomUUID()}.${getImageExtension(file)}`
+  const { data: uploaded, error: uploadError } = await supabase.storage
+    .from("media")
+    .upload(path, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false,
+    })
+
+  if (uploadError) {
+    console.error("Failed to upload company about photo", uploadError)
+    return { error: "Foto tidak dapat diunggah. Periksa format dan coba lagi." }
+  }
+
+  const { data: publicUrl } = supabase.storage
+    .from("media")
+    .getPublicUrl(uploaded.path)
+  const nextGallery = [...currentGallery, publicUrl.publicUrl]
+
+  if (!(await saveCompanyAboutGallery(supabase, nextGallery))) {
+    await removeNewImageAfterFailure({
+      path: uploaded.path,
+      publicUrl: publicUrl.publicUrl,
+    })
+    return { error: "Foto diunggah, tetapi galeri gagal disimpan." }
+  }
+
+  refreshCompanyPages()
+  return { gallery: nextGallery }
+}
+
+export async function removeCompanyAboutPhoto(
+  formData: FormData
+): Promise<CompanyGalleryActionResult> {
+  await requireStaff()
+
+  const url = formData.get("url")
+  if (typeof url !== "string") {
+    return { error: "Foto yang dipilih tidak valid." }
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const currentGallery = await readCompanyAboutGallery(supabase)
+  if (!currentGallery) {
+    return { error: "Galeri tidak dapat dimuat. Muat ulang halaman." }
+  }
+  if (!currentGallery.includes(url)) {
+    return { error: "Foto tidak ditemukan di galeri." }
+  }
+
+  const nextGallery = currentGallery.filter((photoUrl) => photoUrl !== url)
+  if (!(await saveCompanyAboutGallery(supabase, nextGallery))) {
+    return { error: "Foto tidak dapat dihapus dari galeri. Coba lagi." }
+  }
+
+  refreshCompanyPages()
+  const imagePath = getCompanyImagePath(url)
+  if (
+    !imagePath ||
+    !/^company\/about-gallery\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(imagePath)
+  ) {
+    console.error("Refusing to remove an invalid company about photo path")
+    return {
+      gallery: nextGallery,
+      message:
+        "Foto dihapus dari galeri, tetapi file penyimpanannya perlu dicek.",
+    }
+  }
+
+  if (!(await removeCompanyImage(imagePath))) {
+    return {
+      gallery: nextGallery,
+      message:
+        "Foto dihapus dari galeri, tetapi file penyimpanannya belum terhapus.",
+    }
+  }
+
+  return { gallery: nextGallery }
+}
+
+export async function reorderCompanyAboutPhotos(
+  formData: FormData
+): Promise<CompanyGalleryActionResult> {
+  await requireStaff()
+
+  const galleryValue = formData.get("gallery")
+  if (typeof galleryValue !== "string") {
+    return { error: "Urutan foto tidak valid." }
+  }
+
+  let galleryInput: unknown
+  try {
+    galleryInput = JSON.parse(galleryValue)
+  } catch {
+    return { error: "Urutan foto tidak valid." }
+  }
+
+  const parsedInput = z
+    .array(z.url())
+    .max(MAX_COMPANY_ABOUT_GALLERY_IMAGES)
+    .safeParse(galleryInput)
+  if (!parsedInput.success) {
+    return { error: "Urutan foto tidak valid." }
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const currentGallery = await readCompanyAboutGallery(supabase)
+  if (!currentGallery) {
+    return { error: "Galeri tidak dapat dimuat. Muat ulang halaman." }
+  }
+
+  const requestedSet = new Set(parsedInput.data)
+  if (
+    requestedSet.size !== currentGallery.length ||
+    currentGallery.some((url) => !requestedSet.has(url))
+  ) {
+    return { error: "Daftar foto berubah. Muat ulang halaman dan coba lagi." }
+  }
+
+  if (!(await saveCompanyAboutGallery(supabase, parsedInput.data))) {
+    return { error: "Urutan foto tidak dapat disimpan. Coba lagi." }
+  }
+
+  refreshCompanyPages()
+  return { gallery: parsedInput.data }
 }
 
 export async function addTeamMember(

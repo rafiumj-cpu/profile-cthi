@@ -3,6 +3,7 @@ import "server-only"
 import { z } from "zod"
 
 import { getSupabasePublicEnv } from "@/lib/env"
+import { fetchPublicTable } from "@/lib/supabase/public-rest"
 
 const publicActivityBaseSchema = z.object({
   id: z.uuid(),
@@ -25,6 +26,23 @@ const publicActivitySchema = publicActivityBaseSchema.extend({
         photo_path: z.string(),
         caption: z.string().nullable(),
         sort_order: z.number().int(),
+      })
+    )
+    .optional(),
+  activity_products: z
+    .array(
+      z.object({
+        product_id: z.uuid(),
+        products: z
+          .object({
+            id: z.uuid(),
+            name: z.string(),
+            slug: z.string(),
+            summary: z.string().nullable(),
+            image_url: z.string().nullable(),
+            price: z.number().int(),
+          })
+          .nullable(),
       })
     )
     .optional(),
@@ -51,44 +69,10 @@ async function fetchPublicRows<Row>(
   schema: z.ZodType<Row>,
   range?: { from: number; to: number }
 ) {
-  const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY } =
-    getSupabasePublicEnv()
-  const url = new URL("/rest/v1/activities", NEXT_PUBLIC_SUPABASE_URL)
-  url.search = query.toString()
-  const headers = new Headers({
-    apikey: NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+  return fetchPublicTable("activities", query, schema, "activities", {
+    range,
+    errorMessage: "Daftar kegiatan tidak dapat dimuat.",
   })
-
-  if (range) {
-    headers.set("Range-Unit", "items")
-    headers.set("Range", `${range.from}-${range.to}`)
-    headers.set("Prefer", "count=exact")
-  }
-
-  const response = await fetch(url, {
-    headers,
-    next: { revalidate: 60, tags: ["activities"] },
-  })
-  if (!response.ok) {
-    const body = await response.text()
-    console.error("Public activities request failed", body)
-    throw new Error("Daftar kegiatan tidak dapat dimuat.")
-  }
-
-  const parsed = z.array(schema).safeParse(await response.json())
-  if (!parsed.success) {
-    console.error(
-      "Public activities response has an invalid shape",
-      parsed.error
-    )
-    throw new Error("Data kegiatan tidak valid.")
-  }
-  const rawTotal = response.headers.get("content-range")?.split("/")[1]
-  return {
-    data: parsed.data,
-    total: rawTotal && rawTotal !== "*" ? Number(rawTotal) : parsed.data.length,
-  }
 }
 
 function getPublicPhotoUrl(path: string) {
@@ -174,7 +158,7 @@ export async function getPublicActivityYears() {
 export async function getPublicActivityBySlug(slug: string) {
   const query = new URLSearchParams({
     select:
-      "id,title,slug,event_date,location,description,cover_url,video_url,status,created_at,activity_photos(id,photo_path,caption,sort_order)",
+      "id,title,slug,event_date,location,description,cover_url,video_url,status,created_at,activity_photos(id,photo_path,caption,sort_order),activity_products(product_id,products(id,name,slug,summary,image_url,price))",
     slug: `eq.${slug}`,
     status: "eq.published",
     "activity_photos.order": "sort_order.asc",

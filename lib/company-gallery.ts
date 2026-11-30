@@ -1,0 +1,1 @@
+export const MAX_COMPANY_ABOUT_GALLERY_IMAGES = 10

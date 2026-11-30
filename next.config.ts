@@ -12,8 +12,13 @@ const supabaseImagePattern = supabaseUrl
     })()
   : null
 
+const allowedDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: ["192.168.18.84"],
+  ...(allowedDevOrigins.length ? { allowedDevOrigins } : {}),
   images: {
     remotePatterns: supabaseImagePattern ? [supabaseImagePattern] : [],
   },

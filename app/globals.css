@@ -125,7 +125,7 @@
     @apply bg-background text-foreground;
     }
   html {
-    @apply font-sans;
+    @apply scroll-smooth font-sans motion-reduce:scroll-auto;
     }
 }
 
@@ -174,4 +174,15 @@
     .article-content code {
       @apply rounded bg-muted px-1 py-0.5 text-sm;
     }
+}
+
+@keyframes about-gallery-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(1rem) scale(1.025);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
 }

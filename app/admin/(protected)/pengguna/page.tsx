@@ -1,7 +1,7 @@
 import {
   AdminUserTable,
   InviteAdminForm,
-} from "@/components/admin-user-management"
+} from "./_components/admin-user-management"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
 

@@ -69,6 +69,7 @@ Tujuh fitur membentuk MVP; setiap fitur punya aturan, data, dan kriteria selesai
 ### F2. Profil Company
 
 - Satu data company yang diedit super admin: nama, tagline, tentang, visi, misi, sejarah, logo, alamat, email, telepon, WhatsApp, dan link sosial media.
+- Galeri foto bagian Tentang di beranda: admin dapat menambah, menghapus, dan mengurutkan maksimal 10 foto; slideshow berganti otomatis dengan animasi.
 - Profil founder: nama, jabatan, bio, dan foto.
 - Daftar anggota tim: nama, jabatan, bio, foto, urutan tampil.
 - Perubahan tampil di halaman publik tanpa deploy ulang (revalidate on demand).
@@ -95,12 +96,14 @@ Tujuh fitur membentuk MVP; setiap fitur punya aturan, data, dan kriteria selesai
 
 - **Data**: judul, slug, tanggal kegiatan, lokasi, deskripsi, foto (banyak, dengan caption dan urutan), foto sampul, link video YouTube opsional, status (`draft` atau `published`).
 - **Unggah**: drag and drop banyak foto sekaligus; format JPG, PNG, WebP; maksimal 5 MB per foto dan 30 foto per kegiatan (nilai awal, bisa diubah).
-- **Publik**: galeri kegiatan diurutkan tanggal terbaru, filter per tahun, halaman detail dengan grid foto dan lightbox.
+- **Produk terkait**: staf dapat memilih beberapa produk pada form kegiatan dan melihat relasinya di tabel dashboard.
+- **Publik**: galeri kegiatan diurutkan tanggal terbaru, filter per tahun, halaman detail dengan grid foto, lightbox, dan produk terkait yang published.
 
 * [ ] Foto yang gagal diunggah menampilkan pesan per file tanpa membatalkan foto lain.
 * [ ] Foto sampul wajib dipilih sebelum status bisa diubah ke `published`.
 * [ ] Menghapus kegiatan juga menghapus file fotonya dari Storage.
 * [ ] Grid foto memakai gambar ukuran thumbnail dan dimuat bertahap (lazy load).
+* [ ] Produk terkait tersimpan dari form admin dan produk yang belum published tidak muncul di halaman kegiatan publik.
 
 ### F5. Halaman Publik dan SEO Dasar
 
@@ -125,47 +128,49 @@ Tujuh fitur membentuk MVP; setiap fitur punya aturan, data, dan kriteria selesai
 * [ ] Staf dapat menandai pesan sudah atau belum dibaca.
 * [ ] Pengunjung anonim tidak dapat membaca atau mengubah data inbox.
 
-### F7. Katalog Produk dan Relasi ke Artikel
+### F7. Katalog Produk dan Relasi ke Artikel/Kegiatan
 
 - **Data produk**: nama, slug, ringkasan, deskripsi, gambar, harga Rupiah, URL pemesanan eksternal opsional, status (`draft` atau `published`).
 - **Admin**: staf membuat, mengubah, mencari, memfilter, dan menghapus produk; slug otomatis dari nama dan dapat diedit; gambar JPG/PNG/WebP maksimal 5 MB.
-- **Relasi**: banyak-ke-banyak antara produk dan artikel; hubungan dapat dipilih dari form produk maupun artikel. Hanya produk dan artikel yang published yang tampil satu sama lain di publik.
-- **Publik**: halaman katalog `/produk`, detail `/produk/[slug]`, harga IDR, tombol pemesanan eksternal dan WhatsApp perusahaan jika tersedia; detail produk menampilkan artikel terkait dan detail artikel menampilkan produk terkait.
+- **Relasi**: banyak-ke-banyak antara produk dengan artikel dan kegiatan; hubungan dapat dipilih dari form admin. Hanya produk dan konten terkait yang published yang tampil di publik.
+- **Testimoni**: staf dapat menambahkan hingga 10 testimoni per produk, berupa gambar JPG/PNG/WebP maksimal 5 MB atau tautan video YouTube.
+- **Publik**: halaman katalog `/produk`, detail `/produk/[slug]`, harga IDR, tombol pemesanan eksternal dan WhatsApp perusahaan jika tersedia; detail produk menampilkan testimoni dan artikel terkait, sedangkan detail artikel/kegiatan menampilkan produk terkait.
 
 * [ ] Produk draft tidak muncul di katalog, sitemap, atau detail publik.
 * [ ] Produk published dapat dicari, dibuka, dan menampilkan harga serta tombol pemesanan yang tersedia.
-* [ ] Pengaitan dan pelepasan relasi produk-artikel tersimpan dari kedua form admin.
-* [ ] Relasi publik hanya menampilkan produk dan artikel berstatus published.
+* [ ] Pengaitan dan pelepasan relasi produk-artikel dan produk-kegiatan tersimpan dari form admin.
+* [ ] Testimoni gambar dan video dapat dikelola di admin, dibatasi 10 per produk, dan tampil pada detail produk publik.
+* [ ] Relasi publik hanya menampilkan produk dan artikel/kegiatan berstatus published.
 
 ## Struktur Route
 
 Halaman publik memakai ISR agar cepat dan SEO-friendly, sedangkan seluruh `/admin` dirender dinamis dan dilindungi middleware.
 
-| Route                                                       | Akses               | Fungsi                                        | Render          |
-| ----------------------------------------------------------- | ------------------- | --------------------------------------------- | --------------- |
-| `/`                                                         | Publik              | Beranda                                       | ISR             |
-| `/tentang`                                                  | Publik              | Profil company dan tim                        | ISR             |
-| `/kontak`                                                   | Publik              | Form kontak dan informasi perusahaan          | ISR             |
-| `/produk`                                                   | Publik              | Katalog produk published                      | ISR + pencarian |
-| `/produk/[slug]`                                            | Publik              | Detail produk, pemesanan, dan artikel terkait | ISR             |
-| `/artikel`                                                  | Publik              | Daftar, filter, dan pencarian artikel         | ISR + query     |
-| `/artikel/[slug]`                                           | Publik              | Detail artikel                                | ISR             |
-| `/kegiatan`                                                 | Publik              | Galeri kegiatan                               | ISR             |
-| `/kegiatan/[slug]`                                          | Publik              | Detail kegiatan                               | ISR             |
-| `/admin/login`                                              | Publik              | Login admin                                   | Dinamis         |
-| `/admin/artikel`                                            | Editor, Super Admin | Tabel artikel                                 | Dinamis         |
-| `/admin/artikel/baru`, `/admin/artikel/[id]`                | Editor, Super Admin | Form buat dan ubah artikel                    | Dinamis         |
-| `/admin/produk`, `/admin/produk/baru`, `/admin/produk/[id]` | Editor, Super Admin | CRUD katalog dan relasi artikel               | Dinamis         |
-| `/admin/kategori`                                           | Editor, Super Admin | Kelola kategori dan tag                       | Dinamis         |
-| `/admin/kegiatan`                                           | Editor, Super Admin | Tabel kegiatan                                | Dinamis         |
-| `/admin/kegiatan/baru`, `/admin/kegiatan/[id]`              | Editor, Super Admin | Form buat dan ubah kegiatan                   | Dinamis         |
-| `/admin/pesan`, `/admin/pesan/[id]`                         | Editor, Super Admin | Inbox dan detail pesan kontak                 | Dinamis         |
-| `/admin/profil-company`                                     | Super Admin         | Edit profil dan tim                           | Dinamis         |
-| `/admin/pengguna`                                           | Super Admin         | Kelola pengguna dan role                      | Dinamis         |
+| Route                                                       | Akses               | Fungsi                                          | Render          |
+| ----------------------------------------------------------- | ------------------- | ----------------------------------------------- | --------------- |
+| `/`                                                         | Publik              | Beranda                                         | ISR             |
+| `/tentang`                                                  | Publik              | Profil company dan tim                          | ISR             |
+| `/kontak`                                                   | Publik              | Form kontak dan informasi perusahaan            | ISR             |
+| `/produk`                                                   | Publik              | Katalog produk published                        | ISR + pencarian |
+| `/produk/[slug]`                                            | Publik              | Detail produk, testimoni, pemesanan, dan artikel | ISR             |
+| `/artikel`                                                  | Publik              | Daftar, filter, dan pencarian artikel           | ISR + query     |
+| `/artikel/[slug]`                                           | Publik              | Detail artikel                                  | ISR             |
+| `/kegiatan`                                                 | Publik              | Galeri kegiatan                                 | ISR             |
+| `/kegiatan/[slug]`                                          | Publik              | Detail kegiatan dan produk terkait              | ISR             |
+| `/admin/login`                                              | Publik              | Login admin                                     | Dinamis         |
+| `/admin/artikel`                                            | Editor, Super Admin | Tabel artikel                                   | Dinamis         |
+| `/admin/artikel/baru`, `/admin/artikel/[id]`                | Editor, Super Admin | Form buat dan ubah artikel                      | Dinamis         |
+| `/admin/produk`, `/admin/produk/baru`, `/admin/produk/[id]` | Editor, Super Admin | CRUD katalog, relasi artikel, dan testimoni     | Dinamis         |
+| `/admin/kategori`                                           | Editor, Super Admin | Kelola kategori dan tag                         | Dinamis         |
+| `/admin/kegiatan`                                           | Editor, Super Admin | Tabel kegiatan dan produk terkait               | Dinamis         |
+| `/admin/kegiatan/baru`, `/admin/kegiatan/[id]`              | Editor, Super Admin | Form buat dan ubah kegiatan serta relasi produk | Dinamis         |
+| `/admin/pesan`, `/admin/pesan/[id]`                         | Editor, Super Admin | Inbox dan detail pesan kontak                   | Dinamis         |
+| `/admin/profil-company`                                     | Super Admin         | Edit profil dan tim                             | Dinamis         |
+| `/admin/pengguna`                                           | Super Admin         | Kelola pengguna dan role                        | Dinamis         |
 
 ## Skema Database
 
-Dua belas tabel di Postgres Supabase mencakup pengguna, profil company, artikel, produk, kegiatan, dan pesan kontak; konten artikel disimpan sebagai JSON dari editor rich text agar mudah disanitasi.
+Skema Postgres Supabase mencakup pengguna, profil company, artikel, produk, kegiatan, testimoni, dan pesan kontak; konten artikel disimpan sebagai JSON dari editor rich text agar mudah disanitasi.
 
 ```sql
 create table profiles (
@@ -181,6 +186,7 @@ create table company_profile (
   name text, tagline text, about text, vision text, mission text, history text,
   logo_url text, address text, email text, phone text, whatsapp text,
   social_links jsonb not null default '{}',
+  about_gallery jsonb not null default '[]',
   updated_at timestamptz not null default now()
 );
 
@@ -234,6 +240,15 @@ create table article_products (
   primary key (article_id, product_id)
 );
 
+create table product_testimonials (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references products on delete cascade,
+  image_url text,
+  video_url text,
+  sort_order int not null check (sort_order between 0 and 9),
+  check ((image_url is null) <> (video_url is null))
+);
+
 create table article_tags (
   article_id uuid references articles on delete cascade,
   tag_id uuid references tags on delete cascade,
@@ -248,6 +263,12 @@ create table activities (
   status text not null default 'draft' check (status in ('draft','published')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table activity_products (
+  activity_id uuid not null references activities on delete cascade,
+  product_id uuid not null references products on delete cascade,
+  primary key (activity_id, product_id)
 );
 
 create table contact_messages (
@@ -279,6 +300,8 @@ Row Level Security aktif di semua tabel, sehingga publik hanya bisa membaca kont
 | `articles`                           | Baca jika `published` dan belum dihapus | Baca dan tulis semua      | Baca dan tulis semua      |
 | `products`                           | Baca jika `published` dan belum dihapus | Baca dan tulis            | Baca dan tulis            |
 | `article_products`                   | Baca jika artikel dan produk published  | Baca dan tulis            | Baca dan tulis            |
+| `product_testimonials`               | Baca jika produk published               | Baca dan tulis            | Baca dan tulis            |
+| `activity_products`                  | Baca jika kegiatan dan produk published | Baca dan tulis            | Baca dan tulis            |
 | `activities`, `activity_photos`      | Baca jika kegiatan `published`          | Baca dan tulis            | Baca dan tulis            |
 | `categories`, `tags`, `article_tags` | Baca                                    | Baca dan tulis            | Baca dan tulis            |
 | `company_profile`, `team_members`    | Baca                                    | Baca                      | Baca dan tulis            |

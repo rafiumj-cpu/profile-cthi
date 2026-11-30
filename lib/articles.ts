@@ -7,7 +7,10 @@ import sanitizeHtml from "sanitize-html"
 import { z } from "zod"
 
 import { isArticleDocument } from "@/lib/article-content"
-import { getSupabasePublicEnv } from "@/lib/env"
+import {
+  fetchPublicTable,
+  sanitizePostgrestIlike,
+} from "@/lib/supabase/public-rest"
 
 const jsonContentSchema = z.json()
 
@@ -84,48 +87,7 @@ async function fetchPublicRows<Row>(
   tag: string,
   range?: { from: number; to: number }
 ) {
-  const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY } =
-    getSupabasePublicEnv()
-  const url = new URL(`/rest/v1/${table}`, NEXT_PUBLIC_SUPABASE_URL)
-  url.search = query.toString()
-  const headers = new Headers({
-    apikey: NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-  })
-
-  if (range) {
-    headers.set("Range-Unit", "items")
-    headers.set("Range", `${range.from}-${range.to}`)
-    headers.set("Prefer", "count=exact")
-  }
-
-  const response = await fetch(url, {
-    headers,
-    next: { revalidate: 60, tags: [tag] },
-  })
-
-  if (!response.ok) {
-    const body = await response.text()
-    console.error(`Public ${table} request failed`, body)
-    throw new Error(`Unable to load public ${table} data.`)
-  }
-
-  const rawData: unknown = await response.json()
-  const parsed = z.array(schema).safeParse(rawData)
-  if (!parsed.success) {
-    console.error(`Public ${table} response has an invalid shape`, parsed.error)
-    throw new Error(`Unable to validate public ${table} data.`)
-  }
-
-  return {
-    data: parsed.data,
-    total: parseContentRange(response.headers.get("content-range")),
-  }
-}
-
-function parseContentRange(contentRange: string | null) {
-  const total = contentRange?.split("/")[1]
-  return total && total !== "*" ? Number(total) : 0
+  return fetchPublicTable(table, query, schema, tag, { range })
 }
 
 export async function getArticleCategories() {
@@ -200,8 +162,9 @@ export async function getPublicArticles({
     order: "published_at.desc.nullslast,created_at.desc",
   })
 
-  if (search?.trim()) {
-    query.set("title", `ilike.*${search.trim()}*`)
+  const safeSearch = search ? sanitizePostgrestIlike(search) : ""
+  if (safeSearch) {
+    query.set("title", `ilike.*${safeSearch}*`)
   }
 
   if (category) {

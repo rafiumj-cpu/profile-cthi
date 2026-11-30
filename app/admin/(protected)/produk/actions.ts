@@ -5,21 +5,67 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { requireStaff } from "@/lib/auth"
-import { getSupabasePublicEnv } from "@/lib/env"
-import { createSupabaseAdminClient } from "@/lib/supabase/admin"
+import {
+  extractMediaStoragePath,
+  getImageExtension,
+  MediaValidationError,
+  validateImageFile,
+} from "@/lib/media"
+import {
+  getYouTubeVideoId,
+  MAX_PRODUCT_TESTIMONIALS,
+  type ProductTestimonial,
+} from "@/lib/product-testimonials"
+import { getUniqueSlug, SlugError, slugSchema } from "@/lib/slug"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
-export type ProductActionState = { message?: string; success?: boolean }
+export type ProductActionState = {
+  message?: string
+  productId?: string
+  success?: boolean
+  testimonials?: ProductTestimonial[]
+}
 
 const productIdSchema = z.uuid()
-const slugSchema = z
-  .string()
-  .trim()
-  .max(180)
-  .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-    "Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung."
+const testimonialListSchema = z
+  .array(
+    z
+      .object({
+        id: z.uuid(),
+        type: z.enum(["image", "youtube"]),
+        path: z.string().trim().min(1).max(300).optional(),
+        videoUrl: z.string().trim().max(2048).optional(),
+      })
+      .strict()
   )
+  .max(
+    MAX_PRODUCT_TESTIMONIALS,
+    `Maksimal ${MAX_PRODUCT_TESTIMONIALS} testimoni untuk setiap produk.`
+  )
+  .superRefine((testimonials, context) => {
+    const ids = new Set<string>()
+    testimonials.forEach((testimonial, index) => {
+      if (ids.has(testimonial.id)) {
+        context.addIssue({
+          code: "custom",
+          message: "Data testimoni tidak valid.",
+          path: [index, "id"],
+        })
+      }
+      ids.add(testimonial.id)
+      if (
+        (testimonial.type === "image" && testimonial.videoUrl !== undefined) ||
+        (testimonial.type === "youtube" && testimonial.path !== undefined)
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: "Jenis media testimoni tidak sesuai.",
+          path: [index],
+        })
+      }
+    })
+  })
+
 const productSchema = z.object({
   name: z.string().trim().min(1, "Nama produk wajib diisi.").max(200),
   slug: z.string().trim().max(220),
@@ -39,107 +85,46 @@ const productSchema = z.object({
   ),
   status: z.enum(["draft", "published"]),
   articleIds: z.array(z.uuid()).max(100),
+  testimonials: testimonialListSchema,
 })
 
-const imageTypes = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-} as const
-
-class ProductActionError extends Error {}
-
-function slugify(value: string) {
-  return (
-    value
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "") || "produk"
-  )
-}
-
-async function getUniqueSlug(value: string, productId?: string) {
-  const admin = createSupabaseAdminClient()
-  const baseSlug = slugify(value)
-
-  for (let suffix = 1; suffix <= 1000; suffix += 1) {
-    const candidate = suffix === 1 ? baseSlug : `${baseSlug}-${suffix}`
-    const { data, error } = await admin
-      .from("products")
-      .select("id")
-      .eq("slug", candidate)
-      .maybeSingle()
-    if (error) {
-      console.error("Failed to check product slug uniqueness", error)
-      throw new ProductActionError("Slug produk tidak dapat diverifikasi.")
-    }
-    if (!data || data.id === productId) return candidate
-  }
-
-  throw new ProductActionError("Tidak dapat membuat slug produk yang unik.")
-}
-
-async function getOptionalImage(formData: FormData) {
-  const value = formData.get("image")
-  if (value === null || typeof value === "string" || value.size === 0) {
-    return null
-  }
-  if (
-    !(value instanceof File) ||
-    !Object.hasOwn(imageTypes, value.type) ||
-    value.size > 5 * 1024 * 1024
-  ) {
-    throw new ProductActionError(
-      "Pilih gambar JPG, PNG, atau WebP maksimal 5 MB."
-    )
-  }
-
-  const signature = new Uint8Array(await value.slice(0, 12).arrayBuffer())
-  const valid =
-    (value.type === "image/jpeg" &&
-      signature[0] === 0xff &&
-      signature[1] === 0xd8 &&
-      signature[2] === 0xff) ||
-    (value.type === "image/png" &&
-      signature[0] === 0x89 &&
-      signature[1] === 0x50 &&
-      signature[2] === 0x4e &&
-      signature[3] === 0x47 &&
-      signature[4] === 0x0d &&
-      signature[5] === 0x0a &&
-      signature[6] === 0x1a &&
-      signature[7] === 0x0a) ||
-    (value.type === "image/webp" &&
-      String.fromCharCode(...signature.slice(0, 4)) === "RIFF" &&
-      String.fromCharCode(...signature.slice(8, 12)) === "WEBP")
-  if (!valid) {
-    throw new ProductActionError("Isi file bukan gambar JPG, PNG, atau WebP.")
-  }
-  return value
-}
-
-function invalidateProducts(slug?: string) {
+function invalidateProducts(...slugs: Array<string | undefined | null>) {
   updateTag("products")
   updateTag("articles")
+  revalidatePath("/")
   revalidatePath("/produk")
   revalidatePath("/admin/produk")
   revalidatePath("/artikel")
-  if (slug) {
+  for (const slug of new Set(
+    slugs.filter((value): value is string => Boolean(value))
+  )) {
     revalidatePath(`/produk/${slug}`)
   }
 }
 
 export async function saveProduct(
-  _previousState: ProductActionState,
+  previousState: ProductActionState,
   formData: FormData
 ): Promise<ProductActionState> {
   const staff = await requireStaff()
+  const failure = (message: string): ProductActionState => ({
+    message,
+    ...(previousState.productId ? { productId: previousState.productId } : {}),
+    ...(previousState.testimonials
+      ? { testimonials: previousState.testimonials }
+      : {}),
+  })
   const rawId = formData.get("productId")
   const productId = rawId === "" ? null : productIdSchema.safeParse(rawId)
   if (productId && !productId.success) {
-    return { message: "ID produk tidak valid." }
+    return failure("ID produk tidak valid.")
+  }
+
+  let rawTestimonials: unknown
+  try {
+    rawTestimonials = JSON.parse(String(formData.get("testimonials") ?? "[]"))
+  } catch {
+    return failure("Data testimoni tidak valid.")
   }
 
   const parsed = productSchema.safeParse({
@@ -151,28 +136,27 @@ export async function saveProduct(
     orderUrl: formData.get("orderUrl") ?? "",
     status: formData.get("status"),
     articleIds: formData.getAll("articleIds"),
+    testimonials: rawTestimonials,
   })
   if (!parsed.success) {
-    return {
-      message: parsed.error.issues[0]?.message ?? "Periksa kembali data produk.",
-    }
+    return failure(
+      parsed.error.issues[0]?.message ?? "Periksa kembali data produk."
+    )
   }
 
   const slugResult = parsed.data.slug
     ? slugSchema.safeParse(parsed.data.slug)
     : null
   if (slugResult && !slugResult.success) {
-    return {
-      message: slugResult.error.issues[0]?.message ?? "Slug tidak valid.",
-    }
+    return failure(slugResult.error.issues[0]?.message ?? "Slug tidak valid.")
   }
 
   let imageFile: File | null
   try {
-    imageFile = await getOptionalImage(formData)
+    imageFile = await validateImageFile(formData.get("image"))
   } catch (error) {
-    if (error instanceof ProductActionError) {
-      return { message: error.message }
+    if (error instanceof MediaValidationError) {
+      return failure(error.message)
     }
     throw error
   }
@@ -190,10 +174,83 @@ export async function saveProduct(
 
   if (currentError) {
     console.error("Failed to load product before saving", currentError)
-    return { message: "Data produk saat ini tidak dapat dibaca." }
+    return failure("Data produk saat ini tidak dapat dibaca.")
   }
   if (currentProductId && !currentProduct) {
-    return { message: "Produk tidak ditemukan." }
+    return failure("Produk tidak ditemukan.")
+  }
+
+  const { data: currentTestimonials, error: testimonialsReadError } =
+    currentProductId
+      ? await supabase
+          .from("product_testimonials")
+          .select("id,image_url,video_url,sort_order")
+          .eq("product_id", currentProductId)
+          .order("sort_order")
+      : { data: [], error: null }
+  if (testimonialsReadError) {
+    console.error(
+      "Failed to load product testimonials before saving",
+      testimonialsReadError
+    )
+    return failure("Testimoni produk saat ini tidak dapat dibaca.")
+  }
+
+  const existingTestimonials = new Map(
+    (currentTestimonials ?? []).map((testimonial) => [
+      testimonial.id,
+      testimonial,
+    ])
+  )
+  const testimonialPayload: Array<{
+    image_url: string | null
+    video_url: string | null
+    sort_order: number
+  }> = []
+  const ownedMediaPath = new RegExp(
+    `^products/${staff.id}/[0-9a-f-]{36}\\.(jpg|png|webp)$`,
+    "i"
+  )
+  for (const [index, testimonial] of parsed.data.testimonials.entries()) {
+    if (testimonial.type === "image") {
+      if (testimonial.path) {
+        if (!ownedMediaPath.test(testimonial.path)) {
+          return failure("Path gambar testimoni tidak valid.")
+        }
+        const { data: image } = supabase.storage
+          .from("media")
+          .getPublicUrl(testimonial.path)
+        testimonialPayload.push({
+          image_url: image.publicUrl,
+          video_url: null,
+          sort_order: index,
+        })
+      } else {
+        const existing = existingTestimonials.get(testimonial.id)
+        if (!existing?.image_url || existing.video_url) {
+          return failure(
+            "Pilih gambar untuk setiap testimoni gambar yang baru."
+          )
+        }
+        testimonialPayload.push({
+          image_url: existing.image_url,
+          video_url: null,
+          sort_order: index,
+        })
+      }
+      continue
+    }
+
+    if (!testimonial.videoUrl || !getYouTubeVideoId(testimonial.videoUrl)) {
+      return failure(
+        "Tautan video testimoni harus berupa video YouTube yang valid."
+      )
+    }
+    testimonialPayload.push({
+      image_url: null,
+      video_url: testimonial.videoUrl,
+      sort_order: index,
+    })
   }
 
   const articleIds = [...new Set(parsed.data.articleIds)]
@@ -206,15 +263,15 @@ export async function saveProduct(
     : { data: [], error: null }
   if (articlesError) {
     console.error("Failed to validate linked product articles", articlesError)
-    return { message: "Artikel terkait tidak dapat diverifikasi." }
+    return failure("Artikel terkait tidak dapat diverifikasi.")
   }
   if (articles.length !== articleIds.length) {
-    return { message: "Salah satu artikel terkait tidak tersedia." }
+    return failure("Salah satu artikel terkait tidak tersedia.")
   }
 
   let uploadedImage: { path: string; url: string } | null = null
   if (imageFile) {
-    const extension = imageTypes[imageFile.type as keyof typeof imageTypes]
+    const extension = getImageExtension(imageFile)
     const path = `products/${staff.id}/${crypto.randomUUID()}.${extension}`
     const { data, error } = await supabase.storage
       .from("media")
@@ -225,7 +282,7 @@ export async function saveProduct(
       })
     if (error) {
       console.error("Failed to upload product image", error)
-      return { message: "Gambar produk tidak dapat diunggah." }
+      return failure("Gambar produk tidak dapat diunggah.")
     }
     const { data: publicUrl } = supabase.storage
       .from("media")
@@ -236,8 +293,9 @@ export async function saveProduct(
   let slug: string
   try {
     slug = await getUniqueSlug(
+      "products",
       slugResult?.success ? slugResult.data : parsed.data.name,
-      currentProductId
+      { excludeId: currentProductId, fallback: "produk" }
     )
   } catch (error) {
     if (uploadedImage) {
@@ -248,8 +306,8 @@ export async function saveProduct(
         console.error("Failed to clean up uploaded product image", cleanupError)
       }
     }
-    if (error instanceof ProductActionError) {
-      return { message: error.message }
+    if (error instanceof SlugError) {
+      return failure(error.message)
     }
     throw error
   }
@@ -286,52 +344,171 @@ export async function saveProduct(
         .remove([uploadedImage.path])
       if (error) console.error("Failed to clean up product image", error)
     }
-    return { message: "Produk tidak dapat disimpan. Coba lagi." }
+    return failure("Produk tidak dapat disimpan. Coba lagi.")
   }
 
   const savedProductId = savedProductResult.data.id
-  const { error: relationsError } = await supabase.rpc(
-    "replace_product_articles",
-    {
+  const [
+    { error: articleRelationsError },
+    { error: testimonialRelationsError },
+  ] = await Promise.all([
+    supabase.rpc("replace_product_articles", {
       p_product_id: savedProductId,
       p_article_ids: articleIds,
-    }
+    }),
+    supabase.rpc("replace_product_testimonials", {
+      p_product_id: savedProductId,
+      p_testimonials: testimonialPayload,
+    }),
+  ])
+  if (articleRelationsError) {
+    console.error(
+      "Failed to update product article links",
+      articleRelationsError
+    )
+  }
+  if (testimonialRelationsError) {
+    console.error(
+      "Failed to update product testimonials",
+      testimonialRelationsError
+    )
+  }
+  invalidateProducts(currentProduct?.slug, slug)
+
+  const mediaUrlsToKeep = testimonialRelationsError
+    ? (currentTestimonials ?? []).map(({ image_url }) => image_url)
+    : testimonialPayload.map(({ image_url }) => image_url)
+  const retainedTestimonialPaths = new Set(
+    mediaUrlsToKeep
+      .map((imageUrl) =>
+        imageUrl ? extractMediaStoragePath(imageUrl, "products") : null
+      )
+      .filter((path): path is string => Boolean(path))
   )
-  if (relationsError) {
-    console.error("Failed to update product article links", relationsError)
-    return {
-      message: "Produk tersimpan, tetapi relasi artikel tidak dapat diperbarui.",
+  const obsoleteMediaPaths: string[] = []
+  const unchangedProductImagePath =
+    !uploadedImage && currentProduct?.image_url
+      ? extractMediaStoragePath(currentProduct.image_url, "products")
+      : null
+  if (uploadedImage && currentProduct?.image_url) {
+    const oldPath = extractMediaStoragePath(
+      currentProduct.image_url,
+      "products"
+    )
+    if (oldPath && !retainedTestimonialPaths.has(oldPath)) {
+      obsoleteMediaPaths.push(oldPath)
     }
   }
-
-  invalidateProducts(currentProduct?.slug)
-  if (uploadedImage && currentProduct?.image_url) {
-    const oldPath = getProductStoragePath(currentProduct.image_url)
-    if (oldPath) {
-      const { error } = await supabase.storage.from("media").remove([oldPath])
-      if (error) console.error("Failed to remove old product image", error)
+  if (!testimonialRelationsError) {
+    const retainedImageUrls = new Set(
+      testimonialPayload
+        .map(({ image_url }) => image_url)
+        .filter((url): url is string => Boolean(url))
+    )
+    for (const testimonial of currentTestimonials ?? []) {
+      if (
+        testimonial.image_url &&
+        !retainedImageUrls.has(testimonial.image_url)
+      ) {
+        const path = extractMediaStoragePath(testimonial.image_url, "products")
+        if (path && path !== unchangedProductImagePath) {
+          obsoleteMediaPaths.push(path)
+        }
+      }
+    }
+  }
+  const uniqueObsoleteMediaPaths = [...new Set(obsoleteMediaPaths)]
+  let storageWarning = false
+  if (uniqueObsoleteMediaPaths.length) {
+    const { error } = await supabase.storage
+      .from("media")
+      .remove(uniqueObsoleteMediaPaths)
+    if (error) {
+      console.error("Failed to remove old product media", error)
+      storageWarning = true
+    }
+  }
+  if (articleRelationsError || testimonialRelationsError || storageWarning) {
+    const details = [
+      articleRelationsError ? "relasi artikel" : null,
+      testimonialRelationsError ? "testimoni" : null,
+      storageWarning ? "sebagian file lama" : null,
+    ].filter((detail): detail is string => Boolean(detail))
+    let savedTestimonials: ProductTestimonial[] | undefined
+    if (!testimonialRelationsError) {
+      const { data, error } = await supabase
+        .from("product_testimonials")
+        .select("id,image_url,video_url,sort_order")
+        .eq("product_id", savedProductId)
+        .order("sort_order")
+      if (error) {
+        console.error("Failed to reload saved product testimonials", error)
+      } else {
+        savedTestimonials = data
+      }
+    }
+    return {
+      success: true,
+      productId: savedProductId,
+      ...(savedTestimonials ? { testimonials: savedTestimonials } : {}),
+      message: `Produk tersimpan, tetapi ${details.join(", ")} tidak dapat diperbarui.`,
     }
   }
   redirect("/admin/produk")
 }
 
-function getProductStoragePath(publicUrl: string | null) {
-  if (!publicUrl) return null
-  const parsed = z.url().safeParse(publicUrl)
-  if (!parsed.success) return null
-  const url = new URL(parsed.data)
-  const { NEXT_PUBLIC_SUPABASE_URL } = getSupabasePublicEnv()
-  const prefix = "/storage/v1/object/public/media/"
-  if (
-    url.origin !== new URL(NEXT_PUBLIC_SUPABASE_URL).origin ||
-    !url.pathname.startsWith(prefix)
-  ) {
-    return null
+export async function uploadProductTestimonialImage(formData: FormData) {
+  const staff = await requireStaff()
+  let file: File | null
+  try {
+    file = await validateImageFile(formData.get("image"), { required: true })
+  } catch (error) {
+    if (error instanceof MediaValidationError) {
+      return { error: error.message }
+    }
+    throw error
   }
-  const path = url.pathname.slice(prefix.length)
-  return /^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(path)
-    ? path
-    : null
+  if (!file) return { error: "Pilih gambar testimoni terlebih dahulu." }
+
+  const supabase = await createSupabaseServerClient()
+  const extension = getImageExtension(file)
+  const path = `products/${staff.id}/${crypto.randomUUID()}.${extension}`
+  const { data, error } = await supabase.storage
+    .from("media")
+    .upload(path, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false,
+    })
+  if (error) {
+    console.error("Failed to upload product testimonial image", error)
+    return { error: "Gambar testimoni tidak dapat diunggah." }
+  }
+  const { data: image } = supabase.storage.from("media").getPublicUrl(data.path)
+  return { path: data.path, url: image.publicUrl }
+}
+
+export async function removeProductTestimonialUpload(formData: FormData) {
+  const staff = await requireStaff()
+  const path = formData.get("path")
+  const ownedMediaPath = new RegExp(
+    `^products/${staff.id}/[0-9a-f-]{36}\\.(jpg|png|webp)$`,
+    "i"
+  )
+  if (typeof path !== "string" || !ownedMediaPath.test(path)) {
+    return { error: "Path gambar testimoni sementara tidak valid." }
+  }
+
+  const { error } = await (
+    await createSupabaseServerClient()
+  ).storage
+    .from("media")
+    .remove([path])
+  if (error) {
+    console.error("Failed to remove unused product testimonial image", error)
+    return { error: "Gambar testimoni tidak dapat dihapus dari penyimpanan." }
+  }
+  return { success: true }
 }
 
 export async function deleteProduct(
@@ -343,38 +520,58 @@ export async function deleteProduct(
   if (!id.success) return { message: "ID produk tidak valid." }
 
   const supabase = await createSupabaseServerClient()
-  const { data: product, error: readError } = await supabase
-    .from("products")
-    .select("slug,image_url")
-    .eq("id", id.data)
-    .is("deleted_at", null)
-    .maybeSingle()
+  const [
+    { data: product, error: readError },
+    { data: testimonials, error: testimonialsError },
+  ] = await Promise.all([
+    supabase
+      .from("products")
+      .select("slug,image_url")
+      .eq("id", id.data)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    supabase
+      .from("product_testimonials")
+      .select("image_url")
+      .eq("product_id", id.data),
+  ])
   if (readError) {
     console.error("Failed to load product before delete", readError)
     return { message: "Data produk tidak dapat dibaca." }
   }
+  if (testimonialsError) {
+    console.error(
+      "Failed to load product testimonials before delete",
+      testimonialsError
+    )
+    return { message: "Testimoni produk tidak dapat dibaca." }
+  }
   if (!product) return { message: "Produk tidak ditemukan." }
 
-  const { error } = await supabase
-    .from("products")
-    .delete()
-    .eq("id", id.data)
+  const { error } = await supabase.from("products").delete().eq("id", id.data)
   if (error) {
     console.error("Failed to delete product", error)
     return { message: "Produk tidak dapat dihapus." }
   }
 
   invalidateProducts(product.slug)
-  const imagePath = getProductStoragePath(product.image_url)
-  if (imagePath) {
+  const mediaPaths = [
+    extractMediaStoragePath(product.image_url, "products"),
+    ...(testimonials ?? []).map(({ image_url }) =>
+      extractMediaStoragePath(image_url, "products")
+    ),
+  ].filter((path): path is string => Boolean(path))
+  const uniqueMediaPaths = [...new Set(mediaPaths)]
+  if (uniqueMediaPaths.length) {
     const { error: storageError } = await supabase.storage
       .from("media")
-      .remove([imagePath])
+      .remove(uniqueMediaPaths)
     if (storageError) {
-      console.error("Failed to remove deleted product image", storageError)
+      console.error("Failed to remove deleted product media", storageError)
       return {
         success: true,
-        message: "Produk terhapus, tetapi gambarnya gagal dihapus dari Storage.",
+        message:
+          "Produk terhapus, tetapi sebagian media gagal dihapus dari Storage.",
       }
     }
   }

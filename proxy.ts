@@ -6,10 +6,11 @@ import { getSupabasePublicEnv } from "@/lib/env"
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
-  if (pathname === "/admin/login" || pathname === "/admin/auth/callback") {
+  if (pathname === "/admin/auth/callback") {
     return NextResponse.next()
   }
 
+  const isLoginPage = pathname === "/admin/login"
   const isPasswordResetUpdate =
     pathname === "/admin/reset-password" &&
     request.nextUrl.searchParams.get("mode") === "update"
@@ -47,7 +48,7 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getSession()
 
   if (!session) {
-    if (isPasswordResetUpdate) {
+    if (isLoginPage || isPasswordResetUpdate) {
       return response
     }
     return NextResponse.redirect(new URL("/admin/login", request.url))
@@ -60,11 +61,14 @@ export async function proxy(request: NextRequest) {
 
   if (userError) {
     console.error("Failed to verify admin session in proxy", userError)
+    if (isLoginPage) {
+      return response
+    }
     throw new Error("Unable to verify the admin session.")
   }
 
   if (!user) {
-    if (isPasswordResetUpdate) {
+    if (isLoginPage || isPasswordResetUpdate) {
       return response
     }
     return NextResponse.redirect(new URL("/admin/login", request.url))
@@ -78,11 +82,14 @@ export async function proxy(request: NextRequest) {
 
   if (profileError) {
     console.error("Failed to load admin profile in proxy", profileError)
+    if (isLoginPage) {
+      return response
+    }
     throw new Error("Unable to load the admin profile.")
   }
 
   if (!profile || !profile.is_active) {
-    if (isPasswordResetUpdate) {
+    if (isLoginPage || isPasswordResetUpdate) {
       return response
     }
     const redirectResponse = NextResponse.redirect(
@@ -94,11 +101,19 @@ export async function proxy(request: NextRequest) {
     return redirectResponse
   }
 
+  if (isLoginPage) {
+    const redirectResponse = NextResponse.redirect(
+      new URL("/admin", request.url)
+    )
+    response.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie)
+    })
+    return redirectResponse
+  }
+
   if (
     (pathname === "/admin/pengguna" ||
-      pathname.startsWith("/admin/pengguna/") ||
-      pathname === "/admin/profil-company" ||
-      pathname.startsWith("/admin/profil-company/")) &&
+      pathname.startsWith("/admin/pengguna/")) &&
     profile.role !== "super_admin"
   ) {
     return NextResponse.redirect(new URL("/admin/forbidden", request.url))

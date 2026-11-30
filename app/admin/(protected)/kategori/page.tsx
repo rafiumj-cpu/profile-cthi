@@ -1,4 +1,4 @@
-import { TaxonomyManager } from "@/components/taxonomy-manager"
+import { TaxonomyManager } from "./_components/taxonomy-manager"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 

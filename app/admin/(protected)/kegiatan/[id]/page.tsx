@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation"
 import { z } from "zod"
 
-import { ActivityForm } from "@/components/activity-form"
+import { ActivityForm } from "../_components/activity-form"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
@@ -20,6 +20,8 @@ export default async function EditActivityPage({
   const [
     { data: activity, error: activityError },
     { data: rows, error: photosError },
+    { data: products, error: productsError },
+    { data: activityProducts, error: activityProductsError },
   ] = await Promise.all([
     supabase
       .from("activities")
@@ -33,6 +35,15 @@ export default async function EditActivityPage({
       .select("photo_path,caption,sort_order")
       .eq("activity_id", id)
       .order("sort_order", { ascending: true }),
+    supabase
+      .from("products")
+      .select("id,name")
+      .is("deleted_at", null)
+      .order("name"),
+    supabase
+      .from("activity_products")
+      .select("product_id")
+      .eq("activity_id", id),
   ])
 
   if (activityError) {
@@ -42,6 +53,17 @@ export default async function EditActivityPage({
   if (photosError) {
     console.error("Failed to load activity photos", photosError)
     throw new Error("Foto kegiatan tidak dapat dimuat.")
+  }
+  if (productsError) {
+    console.error("Failed to load products for activity form", productsError)
+    throw new Error("Daftar produk tidak dapat dimuat.")
+  }
+  if (activityProductsError) {
+    console.error(
+      "Failed to load activity product assignments",
+      activityProductsError
+    )
+    throw new Error("Relasi produk kegiatan tidak dapat dimuat.")
   }
   if (!activity) notFound()
   const status = activityStatusSchema.safeParse(activity.status)
@@ -72,9 +94,14 @@ export default async function EditActivityPage({
         </p>
       </header>
       <ActivityForm
-        activity={{ ...activity, status: status.data }}
+        activity={{
+          ...activity,
+          status: status.data,
+          productIds: activityProducts.map(({ product_id }) => product_id),
+        }}
         coverPath={coverPhoto?.path ?? ""}
         photos={photos}
+        products={products}
       />
     </section>
   )

@@ -1,5 +1,6 @@
 import "server-only"
 
+import { cache } from "react"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
@@ -21,7 +22,7 @@ const staffProfileSchema = z.object({
   is_active: z.boolean(),
 })
 
-export async function getActiveStaff() {
+export const getActiveStaff = cache(async () => {
   const supabase = await createSupabaseServerClient()
   const {
     data: { session },
@@ -67,7 +68,7 @@ export async function getActiveStaff() {
   }
 
   return parsedProfile.data
-}
+})
 
 export async function requireStaff(requiredRole: StaffRole = "editor") {
   const profile = await getActiveStaff()

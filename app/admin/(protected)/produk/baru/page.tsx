@@ -1,4 +1,4 @@
-import { ProductForm } from "@/components/product-form"
+import { ProductForm } from "../_components/product-form"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 

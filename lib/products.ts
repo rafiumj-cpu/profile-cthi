@@ -2,7 +2,10 @@ import "server-only"
 
 import { z } from "zod"
 
-import { getSupabasePublicEnv } from "@/lib/env"
+import {
+  fetchPublicTable,
+  sanitizePostgrestIlike,
+} from "@/lib/supabase/public-rest"
 
 const publicProductArticleSchema = z.object({
   id: z.uuid(),
@@ -33,6 +36,16 @@ const publicProductSchema = z.object({
       })
     )
     .optional(),
+  product_testimonials: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        image_url: z.string().nullable(),
+        video_url: z.string().nullable(),
+        sort_order: z.number().int(),
+      })
+    )
+    .optional(),
 })
 
 const productSitemapSchema = z.object({
@@ -45,58 +58,28 @@ export type PublicProductArticle = z.infer<typeof publicProductArticleSchema>
 
 const productSelect =
   "id,name,slug,summary,description,image_url,price,order_url,status,created_at,updated_at"
-const productDetailSelect =
-  `${productSelect},article_products(articles(id,title,slug,excerpt,cover_url,status,published_at))`
+const productDetailSelect = `${productSelect},article_products(articles(id,title,slug,excerpt,cover_url,status,published_at)),product_testimonials(id,image_url,video_url,sort_order)`
 
 async function fetchPublicProducts<Row>(
   query: URLSearchParams,
   schema: z.ZodType<Row>,
   range?: { from: number; to: number }
 ) {
-  const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY } =
-    getSupabasePublicEnv()
-  const url = new URL("/rest/v1/products", NEXT_PUBLIC_SUPABASE_URL)
-  url.search = query.toString()
-  const headers = new Headers({
-    apikey: NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+  return fetchPublicTable("products", query, schema, "products", {
+    range,
+    errorMessage: "Katalog produk tidak dapat dimuat.",
+    onError: (status, body) => {
+      if (status === 404 && body.includes('"PGRST205"')) {
+        console.error(
+          "Products schema is missing from the Supabase API. Apply the products migration and reload the schema cache.",
+          body
+        )
+        throw new Error(
+          "Tabel katalog produk belum tersedia di Supabase. Terapkan migrasi produk, lalu muat ulang schema cache API."
+        )
+      }
+    },
   })
-
-  if (range) {
-    headers.set("Range-Unit", "items")
-    headers.set("Range", `${range.from}-${range.to}`)
-    headers.set("Prefer", "count=exact")
-  }
-
-  const response = await fetch(url, {
-    headers,
-    next: { revalidate: 60, tags: ["products"] },
-  })
-  if (!response.ok) {
-    const body = await response.text()
-    if (response.status === 404 && body.includes('"PGRST205"')) {
-      console.error(
-        "Products schema is missing from the Supabase API. Apply the products migration and reload the schema cache.",
-        body
-      )
-      throw new Error(
-        "Tabel katalog produk belum tersedia di Supabase. Terapkan migrasi produk, lalu muat ulang schema cache API."
-      )
-    }
-    console.error("Public products request failed", body)
-    throw new Error("Katalog produk tidak dapat dimuat.")
-  }
-
-  const parsed = z.array(schema).safeParse(await response.json())
-  if (!parsed.success) {
-    console.error("Public products response has an invalid shape", parsed.error)
-    throw new Error("Data produk tidak valid.")
-  }
-  const rawTotal = response.headers.get("content-range")?.split("/")[1]
-  return {
-    data: parsed.data,
-    total: rawTotal && rawTotal !== "*" ? Number(rawTotal) : parsed.data.length,
-  }
 }
 
 export async function getPublicProducts({
@@ -114,7 +97,8 @@ export async function getPublicProducts({
     deleted_at: "is.null",
     order: "created_at.desc",
   })
-  if (search?.trim()) query.set("name", `ilike.*${search.trim()}*`)
+  const safeSearch = search ? sanitizePostgrestIlike(search) : ""
+  if (safeSearch) query.set("name", `ilike.*${safeSearch}*`)
   const from = (page - 1) * pageSize
   return fetchPublicProducts(query, publicProductSchema, {
     from,

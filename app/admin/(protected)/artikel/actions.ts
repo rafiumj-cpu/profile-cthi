@@ -4,24 +4,20 @@ import { revalidatePath, updateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { z } from "zod"
 
-import { requireStaff } from "@/lib/auth"
 import { isArticleDocument } from "@/lib/article-content"
-import { getSupabasePublicEnv } from "@/lib/env"
-import { createSupabaseAdminClient } from "@/lib/supabase/admin"
+import { requireStaff } from "@/lib/auth"
+import {
+  extractMediaStoragePath,
+  getImageExtension,
+  MediaValidationError,
+  validateImageFile,
+} from "@/lib/media"
+import { getUniqueSlug, SlugError, slugify, slugSchema } from "@/lib/slug"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 export type ArticleActionState = {
   message?: string
 }
-
-const slugSchema = z
-  .string()
-  .trim()
-  .max(180)
-  .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-    "Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung."
-  )
 
 const articleSchema = z.object({
   title: z.string().trim().min(1, "Judul wajib diisi.").max(200),
@@ -37,100 +33,25 @@ const articleSchema = z.object({
 })
 
 const articleIdSchema = z.uuid()
-const imageTypes = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-} as const
-
-class ArticleActionError extends Error {}
-
-function slugify(value: string) {
-  const slug = value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-
-  return slug || "artikel"
-}
-
-async function getUniqueSlug(value: string, articleId?: string) {
-  const baseSlug = slugify(value)
-  const admin = createSupabaseAdminClient()
-
-  for (let suffix = 1; suffix <= 1000; suffix += 1) {
-    const candidate = suffix === 1 ? baseSlug : `${baseSlug}-${suffix}`
-    const { data, error } = await admin
-      .from("articles")
-      .select("id")
-      .eq("slug", candidate)
-      .maybeSingle()
-
-    if (error) {
-      console.error("Failed to check article slug uniqueness", error)
-      throw new ArticleActionError("Slug tidak dapat diverifikasi.")
-    }
-
-    if (!data || data.id === articleId) {
-      return candidate
-    }
-  }
-
-  throw new ArticleActionError("Tidak dapat membuat slug unik dari judul ini.")
-}
-
-async function getOptionalImage(formData: FormData, key: string) {
-  const value = formData.get(key)
-  if (value === null || typeof value === "string" || value.size === 0) {
-    return null
-  }
-
-  if (
-    !(value instanceof File) ||
-    !Object.hasOwn(imageTypes, value.type) ||
-    value.size > 5 * 1024 * 1024
-  ) {
-    throw new ArticleActionError("Pilih gambar JPG, PNG, atau WebP maksimal 5 MB.")
-  }
-
-  const signature = new Uint8Array(await value.slice(0, 12).arrayBuffer())
-  const valid =
-    (value.type === "image/jpeg" &&
-      signature[0] === 0xff &&
-      signature[1] === 0xd8 &&
-      signature[2] === 0xff) ||
-    (value.type === "image/png" &&
-      signature[0] === 0x89 &&
-      signature[1] === 0x50 &&
-      signature[2] === 0x4e &&
-      signature[3] === 0x47 &&
-      signature[4] === 0x0d &&
-      signature[5] === 0x0a &&
-      signature[6] === 0x1a &&
-      signature[7] === 0x0a) ||
-    (value.type === "image/webp" &&
-      String.fromCharCode(...signature.slice(0, 4)) === "RIFF" &&
-      String.fromCharCode(...signature.slice(8, 12)) === "WEBP")
-
-  if (!valid) {
-    throw new ArticleActionError("Isi file bukan gambar JPG, PNG, atau WebP yang valid.")
-  }
-
-  return value
-}
 
 export async function uploadArticleImage(formData: FormData) {
   const staff = await requireStaff()
-  const file = await getOptionalImage(formData, "image")
+  let file: File | null
+  try {
+    file = await validateImageFile(formData.get("image"), { required: true })
+  } catch (error) {
+    if (error instanceof MediaValidationError) {
+      return { error: error.message }
+    }
+    throw error
+  }
 
   if (!file) {
     return { error: "Pilih gambar terlebih dahulu." }
   }
 
   const supabase = await createSupabaseServerClient()
-  const extension = imageTypes[file.type as keyof typeof imageTypes]
+  const extension = getImageExtension(file)
   const path = `articles/${staff.id}/${crypto.randomUUID()}.${extension}`
   const { data, error } = await supabase.storage
     .from("media")
@@ -145,20 +66,23 @@ export async function uploadArticleImage(formData: FormData) {
     return { error: "Gambar tidak dapat diunggah." }
   }
 
-  const { data: publicUrl } = supabase.storage.from("media").getPublicUrl(data.path)
+  const { data: publicUrl } = supabase.storage
+    .from("media")
+    .getPublicUrl(data.path)
   return { url: publicUrl.publicUrl }
 }
 
-function invalidateArticles(slug?: string) {
+function invalidateArticles(...slugs: Array<string | undefined | null>) {
   updateTag("articles")
   updateTag("article-categories")
   updateTag("article-tags")
   updateTag("products")
+  revalidatePath("/")
   revalidatePath("/artikel")
   revalidatePath("/produk")
   revalidatePath("/admin/artikel")
   revalidatePath("/admin/kategori")
-  if (slug) {
+  for (const slug of new Set(slugs.filter((value): value is string => Boolean(value)))) {
     revalidatePath(`/artikel/${slug}`)
   }
 }
@@ -169,7 +93,8 @@ export async function saveArticle(
 ): Promise<ArticleActionState> {
   const staff = await requireStaff()
   const articleIdRaw = formData.get("articleId")
-  const articleId = articleIdRaw === "" ? null : articleIdSchema.safeParse(articleIdRaw)
+  const articleId =
+    articleIdRaw === "" ? null : articleIdSchema.safeParse(articleIdRaw)
 
   if (articleId && !articleId.success) {
     return { message: "ID artikel tidak valid." }
@@ -190,7 +115,8 @@ export async function saveArticle(
 
   if (!parsed.success) {
     return {
-      message: parsed.error.issues[0]?.message ?? "Periksa kembali data artikel.",
+      message:
+        parsed.error.issues[0]?.message ?? "Periksa kembali data artikel.",
     }
   }
 
@@ -213,7 +139,10 @@ export async function saveArticle(
       .in("id", productIds)
       .is("deleted_at", null)
     if (productsError) {
-      console.error("Failed to validate linked article products", productsError)
+      console.error(
+        "Failed to validate linked article products",
+        productsError
+      )
       return { message: "Produk terkait tidak dapat diverifikasi." }
     }
     if (products.length !== productIds.length) {
@@ -231,13 +160,13 @@ export async function saveArticle(
   }
   const desiredSlug = slugResult?.success
     ? slugResult.data
-    : slugify(parsed.data.title)
+    : slugify(parsed.data.title, "artikel")
 
   let coverFile: File | null
   try {
-    coverFile = await getOptionalImage(formData, "cover")
+    coverFile = await validateImageFile(formData.get("cover"))
   } catch (error) {
-    if (error instanceof ArticleActionError) {
+    if (error instanceof MediaValidationError) {
       return { message: error.message }
     }
     throw error
@@ -263,43 +192,44 @@ export async function saveArticle(
 
   let newCover: { path: string; url: string } | null = null
   if (coverFile) {
-    try {
-      const extension = imageTypes[coverFile.type as keyof typeof imageTypes]
-      const path = `articles/${staff.id}/${crypto.randomUUID()}.${extension}`
-      const { data, error } = await supabase.storage
-        .from("media")
-        .upload(path, coverFile, {
-          cacheControl: "3600",
-          contentType: coverFile.type,
-          upsert: false,
-        })
-      if (error) {
-        console.error("Failed to upload article cover", error)
-        return { message: "Gambar cover tidak dapat diunggah." }
-      }
-      const { data: publicUrl } = supabase.storage.from("media").getPublicUrl(data.path)
-      newCover = { path: data.path, url: publicUrl.publicUrl }
-    } catch (error) {
-      if (error instanceof ArticleActionError) {
-        return { message: error.message }
-      }
-      throw error
+    const extension = getImageExtension(coverFile)
+    const path = `articles/${staff.id}/${crypto.randomUUID()}.${extension}`
+    const { data, error } = await supabase.storage
+      .from("media")
+      .upload(path, coverFile, {
+        cacheControl: "3600",
+        contentType: coverFile.type,
+        upsert: false,
+      })
+    if (error) {
+      console.error("Failed to upload article cover", error)
+      return { message: "Gambar cover tidak dapat diunggah." }
     }
+    const { data: publicUrl } = supabase.storage
+      .from("media")
+      .getPublicUrl(data.path)
+    newCover = { path: data.path, url: publicUrl.publicUrl }
   }
 
   let slug: string
   try {
-    slug = await getUniqueSlug(desiredSlug, currentArticleId)
+    slug = await getUniqueSlug("articles", desiredSlug, {
+      excludeId: currentArticleId,
+      fallback: "artikel",
+    })
   } catch (error) {
     if (newCover) {
       const { error: cleanupError } = await supabase.storage
         .from("media")
         .remove([newCover.path])
       if (cleanupError) {
-        console.error("Failed to clean up uploaded article cover", cleanupError)
+        console.error(
+          "Failed to clean up uploaded article cover",
+          cleanupError
+        )
       }
     }
-    if (error instanceof ArticleActionError) {
+    if (error instanceof SlugError) {
       return { message: error.message }
     }
     throw error
@@ -307,7 +237,7 @@ export async function saveArticle(
 
   const publishedAt =
     parsed.data.status === "published"
-      ? currentArticle?.published_at ?? new Date().toISOString()
+      ? (currentArticle?.published_at ?? new Date().toISOString())
       : (currentArticle?.published_at ?? null)
   const articlePayload = {
     title: parsed.data.title,
@@ -323,7 +253,6 @@ export async function saveArticle(
     ...(currentArticle ? {} : { author_id: staff.id }),
   }
 
-  let savedArticleId = currentArticleId
   const articleResult = currentArticleId
     ? await supabase
         .from("articles")
@@ -340,7 +269,9 @@ export async function saveArticle(
   if (articleResult.error) {
     console.error("Failed to save article", articleResult.error)
     if (newCover) {
-      const { error } = await supabase.storage.from("media").remove([newCover.path])
+      const { error } = await supabase.storage
+        .from("media")
+        .remove([newCover.path])
       if (error) {
         console.error("Failed to clean up uploaded article cover", error)
       }
@@ -348,8 +279,7 @@ export async function saveArticle(
     return { message: "Artikel tidak dapat disimpan. Coba lagi." }
   }
 
-  savedArticleId = articleResult.data.id
-  invalidateArticles(currentArticle?.slug)
+  const savedArticleId = articleResult.data.id
   const { error: tagsError } = await supabase.rpc("replace_article_tags", {
     p_article_id: savedArticleId,
     p_tag_ids: [...new Set(parsed.data.tagIds)],
@@ -357,6 +287,7 @@ export async function saveArticle(
 
   if (tagsError) {
     console.error("Failed to replace article tags", tagsError)
+    invalidateArticles(currentArticle?.slug, slug)
     return { message: "Artikel tersimpan, tetapi tag tidak dapat diperbarui." }
   }
 
@@ -369,15 +300,24 @@ export async function saveArticle(
   )
   if (productsError) {
     console.error("Failed to replace article product links", productsError)
+    invalidateArticles(currentArticle?.slug, slug)
     return {
-      message: "Artikel tersimpan, tetapi relasi produk tidak dapat diperbarui.",
+      message:
+        "Artikel tersimpan, tetapi relasi produk tidak dapat diperbarui.",
     }
   }
 
+  invalidateArticles(currentArticle?.slug, slug)
+
   if (newCover && currentArticle?.cover_url) {
-    const oldCoverPath = getArticleStoragePath(currentArticle.cover_url)
+    const oldCoverPath = extractMediaStoragePath(
+      currentArticle.cover_url,
+      "articles"
+    )
     if (oldCoverPath) {
-      const { error } = await supabase.storage.from("media").remove([oldCoverPath])
+      const { error } = await supabase.storage
+        .from("media")
+        .remove([oldCoverPath])
       if (error) {
         console.error("Failed to remove old article cover", error)
       }
@@ -385,25 +325,6 @@ export async function saveArticle(
   }
 
   redirect("/admin/artikel")
-}
-
-function getArticleStoragePath(publicUrl: string) {
-  const parsedUrl = z.url().safeParse(publicUrl)
-  if (!parsedUrl.success) {
-    return null
-  }
-
-  const url = new URL(parsedUrl.data)
-  const { NEXT_PUBLIC_SUPABASE_URL } = getSupabasePublicEnv()
-  const prefix = "/storage/v1/object/public/media/"
-  if (
-    url.origin !== new URL(NEXT_PUBLIC_SUPABASE_URL).origin ||
-    !url.pathname.startsWith(prefix)
-  ) {
-    return null
-  }
-  const path = url.pathname.slice(prefix.length)
-  return path.startsWith("articles/") && !path.includes("%") ? path : null
 }
 
 export async function softDeleteArticle(
@@ -462,7 +383,7 @@ export async function restoreArticle(
     .update({ deleted_at: null })
     .eq("id", id.data)
     .not("deleted_at", "is", null)
-    .select("id")
+    .select("id, slug")
     .maybeSingle()
 
   if (error) {
@@ -474,6 +395,6 @@ export async function restoreArticle(
     return { message: "Artikel tidak ditemukan di arsip." }
   }
 
-  invalidateArticles()
+  invalidateArticles(restoredArticle.slug)
   return {}
 }

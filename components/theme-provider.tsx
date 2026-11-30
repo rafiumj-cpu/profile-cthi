@@ -1,71 +1,85 @@
 "use client"
 
 import * as React from "react"
-import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes"
+
+type Theme = "light" | "dark" | "system"
+type ResolvedTheme = Exclude<Theme, "system">
+type ThemeContextValue = {
+  resolvedTheme: ResolvedTheme
+  setTheme: (theme: ResolvedTheme) => void
+}
+
+const ThemeContext = React.createContext<ThemeContextValue | null>(null)
+
+function applyTheme(theme: Theme) {
+  const root = document.documentElement
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+  const resolved = theme === "system" ? (prefersDark ? "dark" : "light") : theme
+
+  root.classList.toggle("dark", resolved === "dark")
+  root.style.colorScheme = resolved
+}
 
 function ThemeProvider({
   children,
-  ...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
-  return (
-    <NextThemesProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-      {...props}
-    >
-      <ThemeHotkey />
-      {children}
-    </NextThemesProvider>
-  )
-}
-
-function isTypingTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-
-  return (
-    target.isContentEditable ||
-    target.tagName === "INPUT" ||
-    target.tagName === "TEXTAREA" ||
-    target.tagName === "SELECT"
-  )
-}
-
-function ThemeHotkey() {
-  const { resolvedTheme, setTheme } = useTheme()
+  defaultTheme = "system",
+  storageKey = "theme",
+}: {
+  children: React.ReactNode
+  defaultTheme?: Theme
+  storageKey?: string
+}) {
+  const [theme, setThemeState] = React.useState<Theme>(defaultTheme)
+  const [systemPrefersDark, setSystemPrefersDark] = React.useState(false)
 
   React.useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.repeat) {
-        return
-      }
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)")
 
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        return
-      }
-
-      if (typeof event.key !== "string" || event.key.toLowerCase() !== "d") {
-        return
-      }
-
-      if (isTypingTarget(event.target)) {
-        return
-      }
-
-      setTheme(resolvedTheme === "dark" ? "light" : "dark")
+    const sync = () => {
+      const stored = window.localStorage.getItem(storageKey)
+      const theme: Theme =
+        stored === "light" || stored === "dark" || stored === "system"
+          ? stored
+          : defaultTheme
+      setThemeState(theme)
+      setSystemPrefersDark(mediaQuery.matches)
+      applyTheme(theme)
     }
 
-    window.addEventListener("keydown", onKeyDown)
+    sync()
+    mediaQuery.addEventListener("change", sync)
+    window.addEventListener("storage", sync)
 
     return () => {
-      window.removeEventListener("keydown", onKeyDown)
+      mediaQuery.removeEventListener("change", sync)
+      window.removeEventListener("storage", sync)
     }
-  }, [resolvedTheme, setTheme])
+  }, [defaultTheme, storageKey])
 
-  return null
+  const setTheme = React.useCallback(
+    (nextTheme: ResolvedTheme) => {
+      window.localStorage.setItem(storageKey, nextTheme)
+      setThemeState(nextTheme)
+      applyTheme(nextTheme)
+    },
+    [storageKey]
+  )
+  const resolvedTheme =
+    theme === "system" ? (systemPrefersDark ? "dark" : "light") : theme
+
+  return (
+    <ThemeContext.Provider value={{ resolvedTheme, setTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  )
 }
 
-export { ThemeProvider }
+function useThemeMode() {
+  const context = React.useContext(ThemeContext)
+  if (!context) {
+    throw new Error("useThemeMode must be used within a ThemeProvider.")
+  }
+  return context
+}
+
+export { ThemeProvider, useThemeMode }

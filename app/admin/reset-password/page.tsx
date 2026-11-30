@@ -1,7 +1,7 @@
 import {
   PasswordResetRequestForm,
   PasswordUpdateForm,
-} from "@/components/password-reset-form"
+} from "../_components/password-reset-form"
 import { requireStaff } from "@/lib/auth"
 
 type ResetPasswordPageProps = {

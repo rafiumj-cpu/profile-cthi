@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import { ArticleForm, type ArticleFormValue } from "@/components/article-form"
+import { ArticleForm, type ArticleFormValue } from "../_components/article-form"
 import { isArticleDocument } from "@/lib/article-content"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"

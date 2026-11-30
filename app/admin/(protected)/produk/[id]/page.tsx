@@ -1,10 +1,7 @@
 import { notFound } from "next/navigation"
 import { z } from "zod"
 
-import {
-  ProductForm,
-  type ProductFormValue,
-} from "@/components/product-form"
+import { ProductForm, type ProductFormValue } from "../_components/product-form"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
@@ -24,10 +21,13 @@ export default async function EditProductPage({
     { data: product, error: productError },
     { data: articles, error: articlesError },
     { data: links, error: linksError },
+    { data: testimonials, error: testimonialsError },
   ] = await Promise.all([
     supabase
       .from("products")
-      .select("id,name,slug,summary,description,image_url,price,order_url,status")
+      .select(
+        "id,name,slug,summary,description,image_url,price,order_url,status"
+      )
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle(),
@@ -37,6 +37,11 @@ export default async function EditProductPage({
       .is("deleted_at", null)
       .order("title"),
     supabase.from("article_products").select("article_id").eq("product_id", id),
+    supabase
+      .from("product_testimonials")
+      .select("id,image_url,video_url,sort_order")
+      .eq("product_id", id)
+      .order("sort_order"),
   ])
 
   if (productError) {
@@ -50,6 +55,10 @@ export default async function EditProductPage({
   if (linksError) {
     console.error("Failed to load product article links", linksError)
     throw new Error("Relasi artikel produk tidak dapat dimuat.")
+  }
+  if (testimonialsError) {
+    console.error("Failed to load product testimonials", testimonialsError)
+    throw new Error("Testimoni produk tidak dapat dimuat.")
   }
   if (!product) notFound()
 
@@ -70,6 +79,7 @@ export default async function EditProductPage({
     order_url: product.order_url,
     status: status.data,
     articleIds: links.map(({ article_id }) => article_id),
+    testimonials,
   }
 
   return (
@@ -77,7 +87,7 @@ export default async function EditProductPage({
       <header>
         <h1 className="font-heading text-2xl font-semibold">Ubah produk</h1>
         <p className="mt-1 text-muted-foreground">
-          Perbarui informasi katalog, pemesanan, dan artikel terkait.
+          Perbarui informasi katalog, pemesanan, artikel, dan testimoni.
         </p>
       </header>
       <ProductForm articles={articles} product={formProduct} />

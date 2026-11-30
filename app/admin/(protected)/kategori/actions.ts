@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache"
 import { z } from "zod"
 
 import { requireStaff } from "@/lib/auth"
+import { getUniqueSlug, SlugError } from "@/lib/slug"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 export type TaxonomyActionState = {
@@ -13,17 +14,20 @@ export type TaxonomyActionState = {
 
 const taxonomyTypeSchema = z.enum(["categories", "tags"])
 const taxonomyIdSchema = z.uuid()
-const taxonomyNameSchema = z.string().trim().min(1, "Nama wajib diisi.").max(80)
+const taxonomyNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Nama wajib diisi.")
+  .max(80)
 
-function slugify(value: string) {
-  const slug = value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-
-  return slug || "konten"
+function invalidateTaxonomy() {
+  revalidatePath("/")
+  revalidatePath("/admin/kategori")
+  revalidatePath("/admin/artikel")
+  revalidatePath("/artikel")
+  updateTag("articles")
+  updateTag("article-categories")
+  updateTag("article-tags")
 }
 
 export async function saveTaxonomy(
@@ -44,30 +48,22 @@ export async function saveTaxonomy(
 
   const table = type.data
   const recordId = id?.success ? id.data : undefined
-  const baseSlug = slugify(name.data)
-  const supabase = await createSupabaseServerClient()
-  let slug = baseSlug
-
-  for (let suffix = 1; suffix <= 1000; suffix += 1) {
-    const candidate = suffix === 1 ? baseSlug : `${baseSlug}-${suffix}`
-    let query = supabase.from(table).select("id").eq("slug", candidate)
-    if (recordId) query = query.neq("id", recordId)
-    const { data: existing, error: lookupError } = await query.maybeSingle()
-    if (lookupError) {
-      console.error(`Failed to check ${table} slug`, lookupError)
-      return { message: "Slug tidak dapat diverifikasi." }
+  let slug: string
+  try {
+    slug = await getUniqueSlug(table, name.data, { excludeId: recordId })
+  } catch (error) {
+    if (error instanceof SlugError) {
+      return { message: error.message }
     }
-    if (!existing) {
-      slug = candidate
-      break
-    }
-    if (suffix === 1000) {
-      return { message: "Tidak dapat membuat slug unik dari nama ini." }
-    }
+    throw error
   }
 
+  const supabase = await createSupabaseServerClient()
   const mutation = recordId
-    ? await supabase.from(table).update({ name: name.data, slug }).eq("id", recordId)
+    ? await supabase
+        .from(table)
+        .update({ name: name.data, slug })
+        .eq("id", recordId)
     : await supabase.from(table).insert({ name: name.data, slug })
 
   if (mutation.error) {
@@ -78,12 +74,7 @@ export async function saveTaxonomy(
     return { message: "Data tidak dapat disimpan." }
   }
 
-  revalidatePath("/admin/kategori")
-  revalidatePath("/admin/artikel")
-  revalidatePath("/artikel")
-  updateTag("articles")
-  updateTag("article-categories")
-  updateTag("article-tags")
+  invalidateTaxonomy()
   return { message: "Data berhasil disimpan.", success: true }
 }
 
@@ -108,11 +99,6 @@ export async function deleteTaxonomy(
     return { message: "Data tidak dapat dihapus." }
   }
 
-  revalidatePath("/admin/kategori")
-  revalidatePath("/admin/artikel")
-  revalidatePath("/artikel")
-  updateTag("articles")
-  updateTag("article-categories")
-  updateTag("article-tags")
+  invalidateTaxonomy()
   return { message: "Data berhasil dihapus.", success: true }
 }

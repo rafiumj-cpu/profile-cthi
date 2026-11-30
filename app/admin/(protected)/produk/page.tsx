@@ -2,8 +2,8 @@ import Image from "next/image"
 import Link from "next/link"
 import { z } from "zod"
 
-import { ProductCreateDialog } from "@/components/product-create-dialog"
-import { DeleteProductButton } from "@/components/product-list-actions"
+import { ProductCreateDialog } from "./_components/product-create-dialog"
+import { DeleteProductButton } from "./_components/product-list-actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -84,7 +84,7 @@ export default async function AdminProductsPage({
             Katalog Produk
           </h1>
           <p className="mt-1 text-muted-foreground">
-            Kelola informasi, harga, pemesanan, dan artikel terkait produk.
+            Kelola informasi, harga, pemesanan, artikel, dan testimoni produk.
           </p>
         </div>
         <ProductCreateDialog articles={articles} />

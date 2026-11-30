@@ -5,8 +5,13 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { requireStaff } from "@/lib/auth"
-import { getSupabasePublicEnv } from "@/lib/env"
-import { createSupabaseAdminClient } from "@/lib/supabase/admin"
+import {
+  extractMediaStoragePath,
+  getImageExtension,
+  MediaValidationError,
+  validateImageFile,
+} from "@/lib/media"
+import { getUniqueSlug, SlugError, slugSchema } from "@/lib/slug"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 export type ActivityActionState = {
@@ -14,21 +19,7 @@ export type ActivityActionState = {
   success?: boolean
 }
 
-const imageTypes = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-} as const
-
 const activityIdSchema = z.uuid()
-const slugSchema = z
-  .string()
-  .trim()
-  .max(180)
-  .regex(
-    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-    "Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung."
-  )
 
 const activitySchema = z.object({
   title: z.string().trim().min(1, "Judul kegiatan wajib diisi.").max(200),
@@ -55,6 +46,7 @@ const activitySchema = z.object({
       .nullable()
   ),
   status: z.enum(["draft", "published"]),
+  productIds: z.array(z.uuid()).max(100),
 })
 
 const photoListSchema = z
@@ -67,95 +59,24 @@ const photoListSchema = z
   )
   .max(30, "Maksimal 30 foto untuk setiap kegiatan.")
 
-class ActivityMediaError extends Error {}
-
-function slugify(value: string) {
-  const slug = value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-
-  return slug || "kegiatan"
-}
-
-async function getUniqueSlug(value: string, activityId?: string) {
-  const admin = createSupabaseAdminClient()
-  const baseSlug = slugify(value)
-
-  for (let suffix = 1; suffix <= 1000; suffix += 1) {
-    const candidate = suffix === 1 ? baseSlug : `${baseSlug}-${suffix}`
-    const { data, error } = await admin
-      .from("activities")
-      .select("id")
-      .eq("slug", candidate)
-      .maybeSingle()
-    if (error) {
-      console.error("Failed to check activity slug uniqueness", error)
-      throw new ActivityMediaError("Slug kegiatan tidak dapat diverifikasi.")
-    }
-    if (!data || data.id === activityId) {
-      return candidate
-    }
-  }
-
-  throw new ActivityMediaError("Tidak dapat membuat slug kegiatan yang unik.")
-}
-
-async function validateImage(file: FormDataEntryValue | null) {
-  if (file === null || typeof file === "string" || file.size === 0) {
-    throw new ActivityMediaError("Pilih foto terlebih dahulu.")
-  }
-  if (
-    !(file instanceof File) ||
-    !Object.hasOwn(imageTypes, file.type) ||
-    file.size > 5 * 1024 * 1024
-  ) {
-    throw new ActivityMediaError(
-      "Pilih foto JPG, PNG, atau WebP dengan ukuran maksimal 5 MB."
-    )
-  }
-
-  const signature = new Uint8Array(await file.slice(0, 12).arrayBuffer())
-  const valid =
-    (file.type === "image/jpeg" &&
-      signature[0] === 0xff &&
-      signature[1] === 0xd8 &&
-      signature[2] === 0xff) ||
-    (file.type === "image/png" &&
-      signature[0] === 0x89 &&
-      signature[1] === 0x50 &&
-      signature[2] === 0x4e &&
-      signature[3] === 0x47 &&
-      signature[4] === 0x0d &&
-      signature[5] === 0x0a &&
-      signature[6] === 0x1a &&
-      signature[7] === 0x0a) ||
-    (file.type === "image/webp" &&
-      String.fromCharCode(...signature.slice(0, 4)) === "RIFF" &&
-      String.fromCharCode(...signature.slice(8, 12)) === "WEBP")
-
-  if (!valid) {
-    throw new ActivityMediaError("Isi file bukan gambar JPG, PNG, atau WebP.")
-  }
-  return file
-}
-
 export async function uploadActivityPhoto(formData: FormData) {
   const staff = await requireStaff()
-  let file: File
+  let file: File | null
   try {
-    file = await validateImage(formData.get("photo"))
+    file = await validateImageFile(formData.get("photo"), { required: true })
   } catch (error) {
-    if (error instanceof ActivityMediaError) {
+    if (error instanceof MediaValidationError) {
       return { error: error.message }
     }
     throw error
   }
 
+  if (!file) {
+    return { error: "Pilih foto terlebih dahulu." }
+  }
+
   const supabase = await createSupabaseServerClient()
-  const extension = imageTypes[file.type as keyof typeof imageTypes]
+  const extension = getImageExtension(file)
   const path = `activities/${staff.id}/${crypto.randomUUID()}.${extension}`
   const { data, error } = await supabase.storage
     .from("media")
@@ -198,12 +119,16 @@ export async function removeActivityUpload(formData: FormData) {
   return { success: true }
 }
 
-function invalidateActivities(slug?: string) {
+function invalidateActivities(...slugs: Array<string | undefined | null>) {
   updateTag("activities")
+  revalidatePath("/")
   revalidatePath("/kegiatan")
   revalidatePath("/admin/kegiatan")
-  revalidatePath("/")
-  if (slug) revalidatePath(`/kegiatan/${slug}`)
+  for (const slug of new Set(
+    slugs.filter((value): value is string => Boolean(value))
+  )) {
+    revalidatePath(`/kegiatan/${slug}`)
+  }
 }
 
 export async function saveActivity(
@@ -225,6 +150,7 @@ export async function saveActivity(
     description: formData.get("description") ?? "",
     videoUrl: formData.get("videoUrl") ?? "",
     status: formData.get("status"),
+    productIds: formData.getAll("productIds"),
   })
   if (!parsed.success) {
     return {
@@ -269,6 +195,25 @@ export async function saveActivity(
   }
 
   const supabase = await createSupabaseServerClient()
+  const productIds = [...new Set(parsed.data.productIds)]
+  if (productIds.length) {
+    const { data: products, error: productsError } = await supabase
+      .from("products")
+      .select("id")
+      .in("id", productIds)
+      .is("deleted_at", null)
+    if (productsError) {
+      console.error(
+        "Failed to validate linked activity products",
+        productsError
+      )
+      return { message: "Produk terkait tidak dapat diverifikasi." }
+    }
+    if (products.length !== productIds.length) {
+      return { message: "Salah satu produk terkait tidak tersedia." }
+    }
+  }
+
   const activityIdValue = activityId?.success ? activityId.data : undefined
   const [
     { data: existingActivity, error: existingError },
@@ -331,11 +276,12 @@ export async function saveActivity(
       }
     }
     slug = await getUniqueSlug(
+      "activities",
       slugResult?.success ? slugResult.data : parsed.data.title,
-      activityIdValue
+      { excludeId: activityIdValue, fallback: "kegiatan" }
     )
   } catch (error) {
-    if (error instanceof ActivityMediaError) {
+    if (error instanceof SlugError) {
       return { message: error.message }
     }
     throw error
@@ -374,7 +320,19 @@ export async function saveActivity(
     }
   }
 
-  invalidateActivities(existingActivity?.slug)
+  const { error: productsError } = await supabase.rpc(
+    "replace_activity_products",
+    {
+      p_activity_id: savedId,
+      p_product_ids: productIds,
+    }
+  )
+  const productsUpdated = !productsError
+  if (productsError) {
+    console.error("Failed to replace activity product links", productsError)
+  }
+
+  invalidateActivities(existingActivity?.slug, slug)
   const removedPaths = [...oldPaths].filter(
     (path) => !photoPaths.includes(path)
   )
@@ -384,35 +342,22 @@ export async function saveActivity(
       console.error("Failed to remove activity photos no longer in use", error)
       return {
         success: true,
-        message:
-          "Kegiatan tersimpan, tetapi sebagian foto yang dilepas gagal dihapus.",
+        message: productsUpdated
+          ? "Kegiatan tersimpan, tetapi sebagian foto yang dilepas gagal dihapus."
+          : "Kegiatan tersimpan, tetapi relasi produk dan sebagian foto yang dilepas gagal diperbarui.",
       }
     }
   }
 
-  redirect("/admin/kegiatan")
-}
-
-function getActivityStoragePath(publicUrl: string | null) {
-  if (!publicUrl) return null
-  const parsed = z.url().safeParse(publicUrl)
-  if (!parsed.success) return null
-
-  const url = new URL(parsed.data)
-  const { NEXT_PUBLIC_SUPABASE_URL } = getSupabasePublicEnv()
-  const prefix = "/storage/v1/object/public/media/"
-  if (
-    url.origin !== new URL(NEXT_PUBLIC_SUPABASE_URL).origin ||
-    !url.pathname.startsWith(prefix)
-  ) {
-    return null
+  if (!productsUpdated) {
+    return {
+      success: true,
+      message:
+        "Kegiatan tersimpan, tetapi relasi produk tidak dapat diperbarui.",
+    }
   }
-  const path = url.pathname.slice(prefix.length)
-  return /^activities\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(
-    path
-  )
-    ? path
-    : null
+
+  redirect("/admin/kegiatan")
 }
 
 export async function deleteActivity(
@@ -454,7 +399,7 @@ export async function deleteActivity(
         /^activities\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/i.test(path)
       )
   )
-  const coverPath = getActivityStoragePath(activity.cover_url)
+  const coverPath = extractMediaStoragePath(activity.cover_url, "activities")
   if (coverPath) paths.add(coverPath)
 
   if (paths.size) {
