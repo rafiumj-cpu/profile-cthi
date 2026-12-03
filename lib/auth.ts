@@ -74,11 +74,11 @@ export async function requireStaff(requiredRole: StaffRole = "editor") {
   const profile = await getActiveStaff()
 
   if (!profile) {
-    redirect("/admin/login")
+    redirect("/staffcthi/login")
   }
 
   if (requiredRole === "super_admin" && profile.role !== "super_admin") {
-    redirect("/admin/forbidden")
+    redirect("/staffcthi/forbidden")
   }
 
   return profile

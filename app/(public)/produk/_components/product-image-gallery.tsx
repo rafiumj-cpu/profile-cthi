@@ -124,7 +124,7 @@ export function ProductImageGallery({
       {images.length > 1 ? (
         <div
           aria-label={`Galeri foto ${productName}`}
-          className="grid grid-cols-6 gap-2.5"
+          className="grid grid-cols-5 gap-2 sm:gap-2.5"
           role="list"
         >
           {images.map((url, index) => {

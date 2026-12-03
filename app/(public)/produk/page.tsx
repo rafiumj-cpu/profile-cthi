@@ -38,10 +38,10 @@ export default async function ProductsPage({
       : 1
   const [profile, result] = await Promise.all([
     getCompanyProfile(),
-    getPublicProducts({ page, pageSize: 9, search }),
+    getPublicProducts({ page, pageSize: 12, search, prioritizePinned: true }),
   ])
   const name = profile.name || "CompCTHI"
-  const pageCount = Math.max(1, Math.ceil(result.total / 9))
+  const pageCount = Math.max(1, Math.ceil(result.total / 12))
 
   function pageHref(targetPage: number) {
     const query = new URLSearchParams()
@@ -75,9 +75,9 @@ export default async function ProductsPage({
         title="Produk untuk pertanian"
       />
 
-      <section className="mx-auto w-full max-w-7xl space-y-8 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <section className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-12 lg:px-8">
         <form
-          className="flex flex-col gap-3 rounded-[22px] border border-border bg-surface-subtle p-3.5 sm:flex-row sm:items-center sm:p-4"
+          className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface-subtle p-3 sm:flex-row sm:items-center sm:p-3.5"
           method="get"
         >
           <div className="relative flex-1">
@@ -123,10 +123,10 @@ export default async function ProductsPage({
         ) : null}
 
         {result.data.length ? (
-          <MotionStagger className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <MotionStagger className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
             {result.data.map((product) => (
               <MotionStaggerItem key={product.id}>
-                <ProductCard product={product} />
+                <ProductCard compact product={product} />
               </MotionStaggerItem>
             ))}
           </MotionStagger>
@@ -154,7 +154,7 @@ export default async function ProductsPage({
           </div>
         )}
 
-        {result.total > 9 ? (
+        {result.total > 12 ? (
           <nav
             aria-label="Navigasi halaman produk"
             className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6"

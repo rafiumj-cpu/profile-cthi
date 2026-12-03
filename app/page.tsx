@@ -61,17 +61,33 @@ const textLinkClass =
   "inline-flex shrink-0 items-center gap-2 border-b border-border pb-1 text-sm font-semibold text-text transition-all hover:gap-3 hover:text-primary"
 const emptyBoxClass =
   "rounded-2xl border border-dashed border-border px-5 py-8 text-center text-sm text-text-muted"
-const contentGridClass = "grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
+const compactFourGridClass =
+  "grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
 
 export default async function HomePage() {
-  const [profile, articleResult, activities, productResult, onionPriceBoard] =
-    await Promise.all([
-      getCompanyProfile(),
-      getPublicArticles({ page: 1, pageSize: 3 }),
-      getPublicActivities(undefined, { page: 1, pageSize: 3 }),
-      getPublicProducts({ page: 1, pageSize: 3 }),
-      getPublicOnionPriceBoard(),
-    ])
+  const [
+    profile,
+    articleResult,
+    activitiesRaw,
+    productResult,
+    onionPriceBoard,
+  ] = await Promise.all([
+    getCompanyProfile(),
+    getPublicArticles({ page: 1, pageSize: 4, prioritizePinned: true }),
+    getPublicActivities(undefined, {
+      page: 1,
+      pageSize: 5,
+      prioritizePinned: true,
+    }),
+    getPublicProducts({ page: 1, pageSize: 4, prioritizePinned: true }),
+    getPublicOnionPriceBoard(),
+  ])
+
+  const activities = activitiesRaw.slice(0, 4)
+  const hasMoreActivities = activitiesRaw.length > 4
+  const hasMoreArticles = articleResult.total > 4
+  const hasMoreProductsOnDesktop = productResult.total > 4
+  const hasMoreProductsOnMobile = productResult.total > 2
 
   const name = profile.name || "CompCTHI"
   const siteUrl = getSiteUrl()
@@ -138,13 +154,41 @@ export default async function HomePage() {
               </Link>
             </MotionFadeIn>
             {productResult.data.length ? (
-              <MotionStagger className={contentGridClass}>
-                {productResult.data.map((product) => (
-                  <MotionStaggerItem key={product.id}>
-                    <ProductCard product={product} />
-                  </MotionStaggerItem>
-                ))}
-              </MotionStagger>
+              <>
+                <MotionStagger className={compactFourGridClass}>
+                  {productResult.data.map((product, index) => (
+                    <MotionStaggerItem
+                      className={index >= 2 ? "hidden lg:block" : undefined}
+                      key={product.id}
+                    >
+                      <ProductCard compact product={product} />
+                    </MotionStaggerItem>
+                  ))}
+                </MotionStagger>
+                {hasMoreProductsOnMobile ? (
+                  <div
+                    className={`mt-6 flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:flex-row sm:items-center sm:px-6 ${
+                      hasMoreProductsOnDesktop ? "flex" : "flex lg:hidden"
+                    }`}
+                  >
+                    <p className="text-sm text-text-muted">
+                      Tersedia{" "}
+                      <strong className="font-semibold text-text">
+                        {productResult.total}
+                      </strong>{" "}
+                      produk pilihan. Jelajahi seluruh katalog di halaman
+                      Produk.
+                    </p>
+                    <Link
+                      className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover sm:text-sm"
+                      href="/produk"
+                    >
+                      Buka Halaman Produk
+                      <ArrowRight aria-hidden="true" size={15} />
+                    </Link>
+                  </div>
+                ) : null}
+              </>
             ) : (
               <p className={emptyBoxClass}>
                 Produk pilihan CTHI akan tampil di sini.
@@ -171,13 +215,30 @@ export default async function HomePage() {
               </Link>
             </MotionFadeIn>
             {activities.length ? (
-              <MotionStagger className={contentGridClass}>
-                {activities.map((activity) => (
-                  <MotionStaggerItem key={activity.id}>
-                    <ActivityCard activity={activity} />
-                  </MotionStaggerItem>
-                ))}
-              </MotionStagger>
+              <>
+                <MotionStagger className={compactFourGridClass}>
+                  {activities.map((activity) => (
+                    <MotionStaggerItem key={activity.id}>
+                      <ActivityCard activity={activity} compact />
+                    </MotionStaggerItem>
+                  ))}
+                </MotionStagger>
+                {hasMoreActivities ? (
+                  <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:px-6">
+                    <p className="text-sm text-text-muted">
+                      Masih ada dokumentasi kegiatan lainnya. Lihat seluruh
+                      dokumentasi di halaman Kegiatan.
+                    </p>
+                    <Link
+                      className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover sm:text-sm"
+                      href="/kegiatan"
+                    >
+                      Buka Halaman Kegiatan
+                      <ArrowRight aria-hidden="true" size={15} />
+                    </Link>
+                  </div>
+                ) : null}
+              </>
             ) : (
               <p className={emptyBoxClass}>
                 Dokumentasi kegiatan terbaru akan tampil di sini.
@@ -203,13 +264,33 @@ export default async function HomePage() {
             </Link>
           </MotionFadeIn>
           {articleResult.articles.length ? (
-            <MotionStagger className={contentGridClass}>
-              {articleResult.articles.map((article) => (
-                <MotionStaggerItem key={article.id}>
-                  <ArticleCard article={article} />
-                </MotionStaggerItem>
-              ))}
-            </MotionStagger>
+            <>
+              <MotionStagger className={compactFourGridClass}>
+                {articleResult.articles.map((article) => (
+                  <MotionStaggerItem key={article.id}>
+                    <ArticleCard article={article} compact />
+                  </MotionStaggerItem>
+                ))}
+              </MotionStagger>
+              {hasMoreArticles ? (
+                <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:flex-row sm:items-center sm:px-6">
+                  <p className="text-sm text-text-muted">
+                    Tersedia{" "}
+                    <strong className="font-semibold text-text">
+                      {articleResult.total}
+                    </strong>{" "}
+                    artikel edukasi. Baca selengkapnya di halaman Artikel.
+                  </p>
+                  <Link
+                    className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover sm:text-sm"
+                    href="/artikel"
+                  >
+                    Buka Halaman Artikel
+                    <ArrowRight aria-hidden="true" size={15} />
+                  </Link>
+                </div>
+              ) : null}
+            </>
           ) : (
             <p className={emptyBoxClass}>
               Artikel terbaru akan tampil di sini.

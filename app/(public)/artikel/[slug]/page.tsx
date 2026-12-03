@@ -109,8 +109,8 @@ export default async function ArticleDetailPage({
     <main className="w-full min-w-0 flex-1">
       <JsonLd data={articleJsonLd} />
 
-      <article className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 [&_img]:max-w-full">
-        <div className="flex flex-wrap items-center gap-2.5 text-sm">
+      <article className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 [&_img]:max-w-full">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2.5 text-sm">
           <Link
             className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-semibold text-text transition hover:border-primary/40 hover:text-primary"
             href="/artikel"
@@ -126,77 +126,79 @@ export default async function ArticleDetailPage({
           </Link>
         </div>
 
-        <header className="mx-auto mt-8 max-w-3xl space-y-5">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted sm:text-sm">
-            {article.categories?.name ? (
-              <Link
-                className="rounded-full bg-primary-soft px-3.5 py-1 font-semibold text-primary-soft-foreground transition hover:bg-primary-soft-hover"
-                href={`/artikel?kategori=${encodeURIComponent(article.categories.slug)}`}
-              >
-                {article.categories.name}
-              </Link>
-            ) : null}
-            {article.published_at ? (
-              <time
-                className="inline-flex items-center gap-1.5"
-                dateTime={article.published_at}
-              >
-                <Calendar aria-hidden="true" size={14} />
-                {new Date(article.published_at).toLocaleDateString("id-ID", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </time>
-            ) : null}
-            <span className="inline-flex items-center gap-1.5">
-              <Clock aria-hidden="true" size={14} />
-              {readingTime} menit membaca
-            </span>
-          </div>
-
-          <h1 className="text-3xl leading-[1.08] font-bold tracking-tight text-text sm:text-4xl lg:text-5xl">
-            {article.title}
-          </h1>
-
-          {article.excerpt ? (
-            <p className="text-base leading-relaxed text-text-muted sm:text-lg">
-              {article.excerpt}
-            </p>
-          ) : null}
-
-          {article.article_tags?.length ? (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {article.article_tags.map(({ tag_id, tags: tag }) =>
-                tag ? (
-                  <Link
-                    className="rounded-full border border-border bg-surface-subtle px-3.5 py-1 text-xs font-medium text-text-muted transition hover:border-primary/40 hover:text-primary"
-                    href={`/artikel?tag=${encodeURIComponent(tag.slug)}`}
-                    key={tag_id}
-                  >
-                    #{tag.name}
-                  </Link>
-                ) : null
-              )}
+        <section className="mx-auto mt-6 max-w-4xl overflow-hidden rounded-[26px] border border-border bg-surface shadow-surface">
+          {article.cover_url ? (
+            <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-subtle">
+              <Image
+                alt={article.title}
+                className="object-cover"
+                fill
+                priority
+                sizes="(max-width: 896px) 100vw, 896px"
+                src={article.cover_url}
+              />
             </div>
           ) : null}
-        </header>
 
-        {article.cover_url ? (
-          <div className="relative mx-auto mt-10 aspect-[16/9] max-w-4xl overflow-hidden rounded-[28px] border border-border bg-surface-subtle shadow-elevated">
-            <Image
-              alt={article.title}
-              className="object-cover"
-              fill
-              priority
-              sizes="(max-width: 896px) 100vw, 896px"
-              src={article.cover_url}
-            />
-          </div>
-        ) : null}
+          <header className="space-y-3 p-5 sm:p-7">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-text-muted">
+              {article.categories?.name ? (
+                <Link
+                  className="rounded-full bg-primary-soft px-3 py-1 font-semibold text-primary-soft-foreground transition hover:bg-primary-soft-hover"
+                  href={`/artikel?kategori=${encodeURIComponent(article.categories.slug)}`}
+                >
+                  {article.categories.name}
+                </Link>
+              ) : null}
+              {article.published_at ? (
+                <time
+                  className="inline-flex items-center gap-1.5"
+                  dateTime={article.published_at}
+                >
+                  <Calendar aria-hidden="true" size={13} />
+                  {new Date(article.published_at).toLocaleDateString("id-ID", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </time>
+              ) : null}
+              <span className="inline-flex items-center gap-1.5">
+                <Clock aria-hidden="true" size={13} />
+                {readingTime} menit membaca
+              </span>
+            </div>
+
+            <h1 className="text-xl leading-snug font-bold tracking-tight text-text sm:text-2xl lg:text-[28px]">
+              {article.title}
+            </h1>
+
+            {article.excerpt ? (
+              <p className="text-sm leading-relaxed text-text-muted sm:text-[15px]">
+                {article.excerpt}
+              </p>
+            ) : null}
+
+            {article.article_tags?.length ? (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {article.article_tags.map(({ tag_id, tags: tag }) =>
+                  tag ? (
+                    <Link
+                      className="rounded-full border border-border bg-surface-subtle px-3 py-0.5 text-xs font-medium text-text-muted transition hover:border-primary/40 hover:text-primary"
+                      href={`/artikel?tag=${encodeURIComponent(tag.slug)}`}
+                      key={tag_id}
+                    >
+                      #{tag.name}
+                    </Link>
+                  ) : null
+                )}
+              </div>
+            ) : null}
+          </header>
+        </section>
 
         <div
-          className="article-content mx-auto mt-10 max-w-3xl [overflow-wrap:anywhere] [&_img]:max-w-full [&_img]:rounded-2xl max-[560px]:text-[0.98rem] max-[560px]:leading-[1.8] max-[560px]:[&_pre]:max-w-full"
+          className="article-content mx-auto mt-6 max-w-4xl rounded-[24px] border border-border bg-surface p-5 text-sm leading-7 sm:p-7 sm:text-[15px] sm:leading-7 [overflow-wrap:anywhere] [&_img]:max-w-full [&_img]:rounded-2xl max-[560px]:[&_pre]:max-w-full"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </article>

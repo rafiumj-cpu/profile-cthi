@@ -25,6 +25,10 @@ const publicProductSchema = z.object({
   description: z.string().nullable(),
   image_url: z.string().nullable(),
   price: z.number().int(),
+  variants: z.unknown().optional(),
+  is_pinned: z.boolean().optional(),
+  is_preorder: z.boolean().optional(),
+  preorder_days: z.number().int().nullable().optional(),
   order_url: z.string().nullable(),
   status: z.literal("published"),
   created_at: z.string(),
@@ -57,7 +61,7 @@ export type PublicProduct = z.infer<typeof publicProductSchema>
 export type PublicProductArticle = z.infer<typeof publicProductArticleSchema>
 
 const productSelect =
-  "id,name,slug,summary,description,image_url,price,order_url,status,created_at,updated_at"
+  "id,name,slug,summary,description,image_url,price,variants,is_pinned,is_preorder,preorder_days,order_url,status,created_at,updated_at"
 const productDetailSelect = `${productSelect},article_products(articles(id,title,slug,excerpt,cover_url,status,published_at)),product_testimonials(id,image_url,video_url,sort_order)`
 
 async function fetchPublicProducts<Row>(
@@ -86,16 +90,20 @@ export async function getPublicProducts({
   page = 1,
   pageSize = 9,
   search,
+  prioritizePinned = false,
 }: {
   page?: number
   pageSize?: number
   search?: string
+  prioritizePinned?: boolean
 } = {}) {
   const query = new URLSearchParams({
     select: productSelect,
     status: "eq.published",
     deleted_at: "is.null",
-    order: "created_at.desc",
+    order: prioritizePinned
+      ? "is_pinned.desc,created_at.desc"
+      : "created_at.desc",
   })
   const safeSearch = search ? sanitizePostgrestIlike(search) : ""
   if (safeSearch) query.set("name", `ilike.*${safeSearch}*`)

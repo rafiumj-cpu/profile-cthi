@@ -1,9 +1,15 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { ArrowUpRight, PlayCircle } from "lucide-react"
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Calendar,
+  Camera,
+  MapPin,
+  PlayCircle,
+} from "lucide-react"
 
-import { PublicPageHero } from "@/components/public-page-hero"
 import { getPublicActivityBySlug } from "@/lib/activities"
 import { getCompanyProfile } from "@/lib/company"
 
@@ -88,51 +94,80 @@ export default async function ActivityDetailPage({
     })
   }
 
-  const heroBadges = [
-    formattedDate,
-    ...(activity.location ? [activity.location] : []),
-    ...(sliderPhotos.length > 1
-      ? [`${sliderPhotos.length} foto dokumentasi`]
-      : []),
-  ]
-
   return (
     <main className="w-full min-w-0 flex-1">
-      <PublicPageHero
-        aside={
-          activity.video_url ? (
-            <a
-              className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-hero-cta-bg px-6 py-3 text-sm font-semibold text-hero-cta-foreground shadow-elevated transition hover:-translate-y-0.5 hover:bg-hero-cta-hover"
-              href={activity.video_url}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <PlayCircle aria-hidden="true" size={18} />
-              Tonton Video Kegiatan
-              <ArrowUpRight aria-hidden="true" size={16} />
-            </a>
-          ) : null
-        }
-        backHref="/kegiatan"
-        backLabel="Kembali ke Semua Kegiatan"
-        badges={heroBadges}
-        eyebrow="Dokumentasi Kegiatan"
-        title={activity.title}
-      />
+      <article className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 [&_img]:max-w-full">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2.5 text-sm">
+          <Link
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-surface-subtle px-4 py-1.5 text-xs font-semibold text-text transition hover:border-primary/40 hover:text-primary"
+            href="/kegiatan"
+          >
+            <ArrowLeft aria-hidden="true" size={14} />
+            Kembali ke semua kegiatan
+          </Link>
+          <Link
+            className="rounded-full px-3 py-1.5 text-xs font-medium text-text-muted transition hover:text-text"
+            href="/#kegiatan"
+          >
+            Beranda
+          </Link>
+        </div>
 
-      <article className="mx-auto w-full max-w-7xl space-y-8 px-4 py-10 sm:px-6 sm:py-12 lg:px-8 [&_img]:max-w-full">
-        {sliderPhotos.length ? (
-          <ActivityPhotoSlider
-            intervalMs={6000}
-            photos={sliderPhotos}
-            title={activity.title}
-          />
-        ) : null}
+        <section className="mx-auto mt-6 max-w-4xl overflow-hidden rounded-[26px] border border-border bg-surface shadow-surface">
+          {sliderPhotos.length ? (
+            <ActivityPhotoSlider
+              framed
+              intervalMs={6000}
+              photos={sliderPhotos}
+              title={activity.title}
+            />
+          ) : null}
+
+          <header className="space-y-3 p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 font-semibold text-primary-soft-foreground">
+                  <Calendar aria-hidden="true" size={13} />
+                  {formattedDate}
+                </span>
+                {activity.location ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 py-1 font-medium text-text-muted">
+                    <MapPin aria-hidden="true" className="text-primary" size={13} />
+                    {activity.location}
+                  </span>
+                ) : null}
+                {sliderPhotos.length > 1 ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 py-1 font-medium text-text-muted">
+                    <Camera aria-hidden="true" size={13} />
+                    {sliderPhotos.length} foto
+                  </span>
+                ) : null}
+              </div>
+
+              {activity.video_url ? (
+                <a
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover"
+                  href={activity.video_url}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  <PlayCircle aria-hidden="true" size={14} />
+                  Tonton Video
+                  <ArrowUpRight aria-hidden="true" size={13} />
+                </a>
+              ) : null}
+            </div>
+
+            <h1 className="text-xl leading-snug font-bold tracking-tight text-text sm:text-2xl lg:text-[28px]">
+              {activity.title}
+            </h1>
+          </header>
+        </section>
 
         {activity.description || activity.video_url ? (
-          <div className="mx-auto max-w-5xl space-y-5 rounded-[26px] border border-border bg-surface p-6 sm:p-8">
+          <div className="mx-auto mt-6 max-w-4xl space-y-4 rounded-[24px] border border-border bg-surface p-5 sm:p-7">
             {activity.description ? (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                   Ringkasan Kegiatan
                 </p>
@@ -144,19 +179,19 @@ export default async function ActivityDetailPage({
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               <Link
-                className="text-sm font-semibold text-text-muted transition hover:text-primary"
+                className="text-xs font-semibold text-text-muted transition hover:text-primary sm:text-sm"
                 href="/#kegiatan"
               >
                 ← Kembali ke Beranda
               </Link>
               {activity.video_url ? (
                 <a
-                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary-hover"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover sm:text-sm"
                   href={activity.video_url}
                   rel="noopener noreferrer"
                   target="_blank"
                 >
-                  <PlayCircle aria-hidden="true" size={16} />
+                  <PlayCircle aria-hidden="true" size={15} />
                   Tonton video kegiatan
                 </a>
               ) : null}

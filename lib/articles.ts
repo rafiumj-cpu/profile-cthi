@@ -23,6 +23,7 @@ const publicArticleSchema = z.object({
   cover_url: z.string().nullable(),
   category_id: z.uuid().nullable(),
   status: z.literal("published"),
+  is_pinned: z.boolean().optional(),
   published_at: z.string().nullable(),
   meta_title: z.string().nullable(),
   meta_description: z.string().nullable(),
@@ -76,7 +77,7 @@ export type ArticleCategory = z.infer<typeof categorySchema>
 export type ArticleTag = z.infer<typeof tagSchema>
 
 const publicArticleSelect =
-  "id,title,slug,excerpt,content,cover_url,category_id,status,published_at,meta_title,meta_description,created_at,categories(name,slug),article_tags(tag_id,tags(name,slug))"
+  "id,title,slug,excerpt,content,cover_url,category_id,status,is_pinned,published_at,meta_title,meta_description,created_at,categories(name,slug),article_tags(tag_id,tags(name,slug))"
 const publicArticleDetailSelect =
   `${publicArticleSelect},article_products(products(id,name,slug,summary,image_url,price))`
 
@@ -140,12 +141,14 @@ export async function getPublicArticles({
   search,
   category,
   tag,
+  prioritizePinned = false,
 }: {
   page: number
   pageSize: number
   search?: string
   category?: string
   tag?: string
+  prioritizePinned?: boolean
 }) {
   let tagId: string | null = null
   if (tag) {
@@ -159,7 +162,9 @@ export async function getPublicArticles({
     select: publicArticleSelect,
     status: "eq.published",
     deleted_at: "is.null",
-    order: "published_at.desc.nullslast,created_at.desc",
+    order: prioritizePinned
+      ? "is_pinned.desc,published_at.desc.nullslast,created_at.desc"
+      : "published_at.desc.nullslast,created_at.desc",
   })
 
   const safeSearch = search ? sanitizePostgrestIlike(search) : ""

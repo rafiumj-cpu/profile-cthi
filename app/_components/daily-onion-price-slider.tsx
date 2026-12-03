@@ -101,6 +101,7 @@ function buildChartData(
   if (item.history?.length) {
     return [...item.history]
       .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-7)
       .map((point) => ({
         date: point.date,
         shortDate: formatShortDate(point.date),

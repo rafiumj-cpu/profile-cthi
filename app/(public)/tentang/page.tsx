@@ -8,6 +8,8 @@ import {
   MotionStaggerItem,
 } from "@/components/motion"
 import { PublicPageHero } from "@/components/public-page-hero"
+import { Card, CardContent, CardTitle } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 import { getCompanyProfile, getTeamMembers } from "@/lib/company"
 
 export const revalidate = 60
@@ -271,55 +273,62 @@ export default async function AboutPage() {
       ) : null}
 
       {members.length ? (
-        <section className="bg-surface-subtle py-12 sm:py-16">
+        <section className="bg-surface-subtle py-12 sm:py-16 lg:py-20">
           <div className={containerClass}>
-            <MotionFadeIn className="mb-8 flex flex-col gap-2.5">
+            <MotionFadeIn className="mx-auto mb-10 max-w-2xl space-y-2.5 text-center sm:mb-14">
               <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
                 Orang-orang di balik {name}
               </p>
-              <h2 className="text-3xl leading-[1.1] font-semibold tracking-tight text-text sm:text-4xl">
+              <h2 className="text-2xl font-semibold tracking-tight text-text md:text-3xl lg:text-4xl">
                 Tim Kami
               </h2>
+              <p className="text-base text-text-muted sm:text-lg">
+                Kenali tim berdedikasi yang mendampingi petani dan menghadirkan
+                solusi pertanian bersama kami.
+              </p>
             </MotionFadeIn>
 
-            <MotionStagger className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <MotionStagger className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 lg:gap-6 xl:grid-cols-4">
               {members.map((member) => (
                 <MotionStaggerItem key={member.id}>
-                  <article className="group flex h-full flex-col overflow-hidden rounded-[22px] border border-border bg-surface transition duration-200 hover:-translate-y-1 hover:border-primary/35 hover:shadow-card-hover">
-                  <div className="relative aspect-[4/3] overflow-hidden bg-surface-subtle">
-                    {member.photo_url ? (
-                      <Image
-                        alt={`Foto ${member.name}`}
-                        className="object-cover transition-transform duration-300 group-hover:scale-[1.04]"
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        src={member.photo_url}
-                      />
-                    ) : (
-                      <div
-                        aria-hidden="true"
-                        className="flex h-full items-center justify-center bg-gradient-to-br from-primary-soft to-hero-sky-top text-5xl font-bold text-primary-soft-foreground"
-                      >
-                        {member.name.charAt(0).toUpperCase()}
+                  <Card className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface pt-0 shadow-none transition-all duration-300 hover:-translate-y-1 hover:border-primary/45 hover:ring-1 hover:ring-primary/35 sm:rounded-[22px]">
+                    <div className="relative h-32 w-full overflow-hidden bg-surface-subtle sm:h-52 lg:h-60">
+                      {member.photo_url ? (
+                        <Image
+                          alt={`Foto ${member.name}`}
+                          className="object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                          fill
+                          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                          src={member.photo_url}
+                        />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className="flex h-full items-center justify-center bg-gradient-to-br from-primary-soft to-hero-sky-top text-3xl font-bold text-primary-soft-foreground sm:text-5xl"
+                        >
+                          {member.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+                    <CardContent className="flex flex-1 flex-col gap-2 p-3 text-sm sm:gap-3 sm:p-5 sm:text-base">
+                      <CardTitle className="line-clamp-1 text-sm font-semibold tracking-tight text-text sm:line-clamp-none sm:text-lg">
+                        {member.name}
+                      </CardTitle>
+                      <Separator />
+                      <div className="space-y-1 text-xs text-text-muted sm:space-y-1.5 sm:text-sm">
+                        {member.position ? (
+                          <p className="line-clamp-1 font-medium text-primary sm:line-clamp-none">
+                            {member.position}
+                          </p>
+                        ) : null}
+                        {member.bio ? (
+                          <p className="line-clamp-2 leading-snug whitespace-pre-line sm:line-clamp-none sm:leading-relaxed">
+                            {member.bio}
+                          </p>
+                        ) : null}
                       </div>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col gap-2 p-5 sm:p-6">
-                    {member.position ? (
-                      <span className="w-fit rounded-full bg-primary-soft px-3 py-0.5 text-xs font-semibold text-primary-soft-foreground">
-                        {member.position}
-                      </span>
-                    ) : null}
-                    <h3 className="text-lg font-semibold tracking-tight text-text sm:text-xl">
-                      {member.name}
-                    </h3>
-                    {member.bio ? (
-                      <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-text-muted">
-                        {member.bio}
-                      </p>
-                    ) : null}
-                  </div>
-                </article>
+                    </CardContent>
+                  </Card>
                 </MotionStaggerItem>
               ))}
             </MotionStagger>

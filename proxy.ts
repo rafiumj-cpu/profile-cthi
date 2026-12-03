@@ -6,16 +6,16 @@ import { getSupabasePublicEnv } from "@/lib/env"
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
-  if (pathname === "/admin/auth/callback") {
+  if (pathname === "/staffcthi/auth/callback") {
     return NextResponse.next()
   }
 
-  const isLoginPage = pathname === "/admin/login"
+  const isLoginPage = pathname === "/staffcthi/login"
   const isPasswordResetUpdate =
-    pathname === "/admin/reset-password" &&
+    pathname === "/staffcthi/reset-password" &&
     request.nextUrl.searchParams.get("mode") === "update"
 
-  if (pathname === "/admin/reset-password" && !isPasswordResetUpdate) {
+  if (pathname === "/staffcthi/reset-password" && !isPasswordResetUpdate) {
     return NextResponse.next()
   }
 
@@ -51,7 +51,7 @@ export async function proxy(request: NextRequest) {
     if (isLoginPage || isPasswordResetUpdate) {
       return response
     }
-    return NextResponse.redirect(new URL("/admin/login", request.url))
+    return NextResponse.redirect(new URL("/staffcthi/login", request.url))
   }
 
   const {
@@ -71,7 +71,7 @@ export async function proxy(request: NextRequest) {
     if (isLoginPage || isPasswordResetUpdate) {
       return response
     }
-    return NextResponse.redirect(new URL("/admin/login", request.url))
+    return NextResponse.redirect(new URL("/staffcthi/login", request.url))
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -93,7 +93,7 @@ export async function proxy(request: NextRequest) {
       return response
     }
     const redirectResponse = NextResponse.redirect(
-      new URL("/admin/login", request.url)
+      new URL("/staffcthi/login", request.url)
     )
     response.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie)
@@ -103,7 +103,7 @@ export async function proxy(request: NextRequest) {
 
   if (isLoginPage) {
     const redirectResponse = NextResponse.redirect(
-      new URL("/admin", request.url)
+      new URL("/staffcthi", request.url)
     )
     response.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie)
@@ -112,16 +112,16 @@ export async function proxy(request: NextRequest) {
   }
 
   if (
-    (pathname === "/admin/pengguna" ||
-      pathname.startsWith("/admin/pengguna/")) &&
+    (pathname === "/staffcthi/pengguna" ||
+      pathname.startsWith("/staffcthi/pengguna/")) &&
     profile.role !== "super_admin"
   ) {
-    return NextResponse.redirect(new URL("/admin/forbidden", request.url))
+    return NextResponse.redirect(new URL("/staffcthi/forbidden", request.url))
   }
 
   return response
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/staffcthi/:path*"],
 }

@@ -15,6 +15,7 @@ const publicActivityBaseSchema = z.object({
   cover_url: z.string().nullable(),
   video_url: z.string().nullable(),
   status: z.literal("published"),
+  is_pinned: z.boolean().optional(),
   created_at: z.string(),
 })
 
@@ -105,13 +106,19 @@ function mapActivity(
 
 export async function getPublicActivities(
   year?: number,
-  { page = 1, pageSize = 1000 }: { page?: number; pageSize?: number } = {}
+  {
+    page = 1,
+    pageSize = 1000,
+    prioritizePinned = false,
+  }: { page?: number; pageSize?: number; prioritizePinned?: boolean } = {}
 ) {
   const query = new URLSearchParams({
     select:
-      "id,title,slug,event_date,location,description,cover_url,video_url,status,created_at",
+      "id,title,slug,event_date,location,description,cover_url,video_url,status,is_pinned,created_at",
     status: "eq.published",
-    order: "event_date.desc,created_at.desc",
+    order: prioritizePinned
+      ? "is_pinned.desc,event_date.desc,created_at.desc"
+      : "event_date.desc,created_at.desc",
   })
   if (year && Number.isInteger(year) && year >= 1900 && year <= 9999) {
     query.set("event_date", `gte.${year}-01-01`)

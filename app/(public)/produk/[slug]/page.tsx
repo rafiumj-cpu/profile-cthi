@@ -10,7 +10,6 @@ import {
   Leaf,
   MessageCircle,
   ShieldCheck,
-  ShoppingBag,
   Sparkles,
 } from "lucide-react"
 
@@ -19,10 +18,11 @@ import { Separator } from "@/components/ui/separator"
 import { getCompanyProfile } from "@/lib/company"
 import { parseProductImages } from "@/lib/product-images"
 import { getYouTubeVideoId } from "@/lib/product-testimonials"
+import { parseProductVariants } from "@/lib/product-variants"
 import { getPublicProductBySlug } from "@/lib/products"
 
-import { formatProductPrice } from "../_components/product-card"
 import { ProductImageGallery } from "../_components/product-image-gallery"
+import { ProductPriceBox } from "../_components/product-price-box"
 
 export const revalidate = 60
 
@@ -54,15 +54,13 @@ export async function generateMetadata({
   }
 }
 
-function getWhatsAppUrl(phone: string | null, productName: string) {
+function getWhatsAppBaseUrl(phone: string | null) {
   if (!phone) return null
   let number = phone.replace(/\D/g, "")
   if (number.startsWith("0")) number = `62${number.slice(1)}`
   else if (number.startsWith("8")) number = `62${number}`
   if (number.length < 8) return null
-
-  const message = `Halo, saya tertarik dengan produk ${productName}.`
-  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`
+  return `https://wa.me/${number}`
 }
 
 export default async function ProductDetailPage({
@@ -74,7 +72,8 @@ export default async function ProductDetailPage({
   const product = await getPublicProductBySlug(slug)
   if (!product) notFound()
 
-  const whatsappUrl = getWhatsAppUrl(profile.whatsapp, product.name)
+  const baseWhatsAppUrl = getWhatsAppBaseUrl(profile.whatsapp)
+  const variants = parseProductVariants(product.variants)
   const articles = (product.article_products ?? [])
     .map(({ articles: article }) => article)
     .filter((article) => article !== null)
@@ -133,51 +132,13 @@ export default async function ProductDetailPage({
               ) : null}
             </header>
 
-            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <span className="block text-xs font-medium tracking-wider text-text-muted uppercase">
-                    Harga Produk
-                  </span>
-                  <p className="mt-1 text-2xl font-bold tracking-tight text-primary sm:text-[26px]">
-                    {formatProductPrice(product.price)}
-                  </p>
-                </div>
-                <span className="rounded-full bg-surface-subtle px-3 py-1 text-xs font-medium text-text-muted">
-                  Produk Resmi CTHI
-                </span>
-              </div>
-
-              {product.order_url || whatsappUrl ? (
-                <>
-                  <Separator className="my-4" />
-                  <div className="flex flex-wrap gap-2.5">
-                    {product.order_url ? (
-                      <a
-                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover sm:flex-none"
-                        href={product.order_url}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        <ShoppingBag aria-hidden="true" size={16} />
-                        Pesan produk
-                      </a>
-                    ) : null}
-                    {whatsappUrl ? (
-                      <a
-                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-primary/25 bg-primary-soft px-5 py-2.5 text-sm font-semibold text-primary-soft-foreground transition hover:-translate-y-0.5 hover:bg-primary-soft-hover sm:flex-none"
-                        href={whatsappUrl}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        <MessageCircle aria-hidden="true" size={16} />
-                        Tanya via WhatsApp
-                      </a>
-                    ) : null}
-                  </div>
-                </>
-              ) : null}
-            </div>
+            <ProductPriceBox
+              basePrice={product.price}
+              baseWhatsAppUrl={baseWhatsAppUrl}
+              orderUrl={product.order_url}
+              productName={product.name}
+              variants={variants}
+            />
 
             {product.description ? (
               <div className="w-full rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6">

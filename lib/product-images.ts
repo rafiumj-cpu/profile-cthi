@@ -1,4 +1,4 @@
-export const MAX_PRODUCT_IMAGES = 6
+export const MAX_PRODUCT_IMAGES = 10
 
 function isHttpUrl(value: string) {
   try {

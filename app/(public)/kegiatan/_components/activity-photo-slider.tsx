@@ -19,12 +19,14 @@ interface ActivityPhotoSliderProps {
   photos: ActivitySliderPhoto[]
   title: string
   intervalMs?: number
+  framed?: boolean
 }
 
 export function ActivityPhotoSlider({
   photos,
   title,
   intervalMs = 6000,
+  framed = false,
 }: ActivityPhotoSliderProps) {
   const [activeIndex, setActiveIndex] = useState(0)
   const [isPaused, setIsPaused] = useState(false)
@@ -59,7 +61,11 @@ export function ActivityPhotoSlider({
       <div
         aria-label={`Slider foto ${title}`}
         aria-roledescription="carousel"
-        className="relative mx-auto aspect-[16/9] w-full max-w-5xl overflow-hidden rounded-[28px] border border-border bg-surface-subtle shadow-elevated"
+        className={cn(
+          "relative aspect-[16/9] w-full overflow-hidden bg-surface-subtle",
+          !framed &&
+            "mx-auto max-w-5xl rounded-[28px] border border-border shadow-elevated",
+        )}
         onBlur={() => setIsPaused(false)}
         onFocus={() => setIsPaused(true)}
         onMouseEnter={() => setIsPaused(true)}
