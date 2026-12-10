@@ -3,6 +3,10 @@ import "server-only"
 import { z } from "zod"
 
 import { getSupabasePublicEnv } from "@/lib/env"
+import {
+  fetchWithRetry,
+  getFetchErrorDetails,
+} from "@/lib/supabase/fetch-retry"
 
 export function sanitizePostgrestIlike(value: string) {
   return value
@@ -48,18 +52,30 @@ export async function fetchPublicTable<Row>(
   const useNoStore =
     options.revalidate === 0 || process.env.NODE_ENV === "development"
 
-  const response = await fetch(
-    url,
-    useNoStore
-      ? {
-          headers,
-          cache: "no-store",
-        }
-      : {
-          headers,
-          next: { revalidate: options.revalidate ?? 60, tags: [tag] },
-        }
-  )
+  let response: Response
+  try {
+    response = await fetchWithRetry(
+      url,
+      useNoStore
+        ? {
+            headers,
+            cache: "no-store",
+          }
+        : {
+            headers,
+            next: { revalidate: options.revalidate ?? 60, tags: [tag] },
+          }
+    )
+  } catch (error) {
+    console.error(
+      `Public ${table} network request failed`,
+      getFetchErrorDetails(error)
+    )
+    throw new Error(
+      options.errorMessage ??
+        `Tidak dapat terhubung ke server untuk memuat data ${table}.`
+    )
+  }
 
   if (response.status === 416 && options.range) {
     return {

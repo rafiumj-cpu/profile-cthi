@@ -3,10 +3,12 @@
 import Link from "next/link"
 import { useActionState, useState } from "react"
 
+import { RelationMultiSelect } from "@/app/staffcthi/(protected)/_components/relation-multi-select"
 import {
   saveProduct,
   type ProductActionState,
 } from "@/app/staffcthi/(protected)/produk/actions"
+import { formatTitleCase } from "@/lib/title-case"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -65,6 +67,9 @@ export function ProductForm({
   const [status, setStatus] = useState(product?.status ?? "draft")
   const [isPinned, setIsPinned] = useState(Boolean(product?.is_pinned))
   const [isPreorder, setIsPreorder] = useState(Boolean(product?.is_preorder))
+  const [priceText, setPriceText] = useState(
+    product?.price !== undefined ? String(product.price) : ""
+  )
   const [preorderDaysText, setPreorderDaysText] = useState(
     product?.preorder_days ? String(product.preorder_days) : ""
   )
@@ -98,7 +103,7 @@ export function ProductForm({
         />
       ))}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="name">Nama produk</FieldLabel>
@@ -170,7 +175,13 @@ export function ProductForm({
           />
         </FieldGroup>
 
-        <aside className="space-y-5">
+        <aside
+          className={`space-y-5 lg:sticky lg:self-start lg:overflow-y-auto lg:pr-1 ${
+            dialogMode
+              ? "lg:top-0 lg:max-h-[calc(100dvh-8rem)]"
+              : "lg:top-20 lg:max-h-[calc(100dvh-6rem)]"
+          }`}
+        >
           <section className="space-y-4 rounded-xl border bg-card p-4">
             <h2 className="font-heading font-semibold">Publikasi</h2>
             <Field>
@@ -195,13 +206,18 @@ export function ProductForm({
             <Field>
               <FieldLabel htmlFor="price">Harga dasar (Rupiah)</FieldLabel>
               <Input
-                defaultValue={product?.price ?? ""}
                 id="price"
-                min={0}
+                inputMode="numeric"
+                maxLength={14}
                 name="price"
+                onChange={(event) =>
+                  setPriceText(event.target.value.replace(/\D/g, ""))
+                }
+                pattern="[0-9]*"
+                placeholder="Contoh: 150000"
                 required
-                step={1}
-                type="number"
+                type="text"
+                value={priceText}
               />
               <p className="text-xs text-muted-foreground">
                 Dipakai jika variasi liter belum ditambahkan.
@@ -232,7 +248,8 @@ export function ProductForm({
                   Highlight / Pin di Beranda
                 </span>
                 <span className="block text-xs text-muted-foreground">
-                  Prioritaskan produk ini tampil pada 1 baris produk di beranda.
+                  Maksimal 2 produk yang dapat di-pin pada 1 baris produk di
+                  beranda.
                 </span>
               </button>
               <button
@@ -329,33 +346,26 @@ export function ProductForm({
           </section>
 
           <section className="space-y-3 rounded-xl border bg-card p-4">
-            <h2 className="font-heading font-semibold">Artikel terkait</h2>
-            {articles.length ? (
-              <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
-                {articles.map((article) => (
-                  <label
-                    className="flex cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-sm"
-                    key={article.id}
-                  >
-                    <input
-                      checked={selectedArticles.has(article.id)}
-                      className="mt-1"
-                      onChange={() => toggleArticle(article.id)}
-                      type="checkbox"
-                    />
-                    <span>{article.title}</span>
-                  </label>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Belum ada artikel. Buat melalui{" "}
-                <Link className="underline" href="/staffcthi/artikel">
-                  Artikel
-                </Link>
-                .
+            <div>
+              <h2 className="font-heading font-semibold">Artikel terkait</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Tampilkan bacaan pendukung pada halaman produk ini.
               </p>
-            )}
+            </div>
+            <RelationMultiSelect
+              emptyHref="/staffcthi/artikel"
+              emptyLinkLabel="Artikel"
+              emptyPrefix="Belum ada artikel. Buat melalui"
+              items={articles.map((article) => ({
+                id: article.id,
+                label: formatTitleCase(article.title),
+              }))}
+              maxHeightClass="max-h-72"
+              onClear={() => setSelectedArticles(new Set())}
+              onToggle={toggleArticle}
+              searchPlaceholder="Cari judul artikel..."
+              selectedIds={selectedArticles}
+            />
           </section>
 
           <section className="space-y-3 rounded-xl border bg-card p-4">

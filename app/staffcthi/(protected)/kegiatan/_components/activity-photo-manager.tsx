@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import { useRef, useState } from "react"
-import { ArrowDown, ArrowUp, ImagePlus, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Check, ImagePlus, Star, Trash2 } from "lucide-react"
 
 import {
   removeActivityUpload,
@@ -242,21 +242,64 @@ export function ActivityPhotoManager({
           <p className="text-sm text-muted-foreground">
             {photos.length} dari 30 foto. Pilih sampul dan atur urutan tampil.
           </p>
-          {photos.map((photo, index) => (
-            <div
-              className="grid gap-4 rounded-xl border bg-card p-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
-              key={photo.path}
-            >
-              <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-muted">
-                <Image
-                  alt={photo.caption || `Foto kegiatan ${index + 1}`}
-                  className="object-cover"
-                  fill
-                  sizes="128px"
-                  src={photo.url}
-                />
-              </div>
-              <div className="space-y-3">
+          {photos.map((photo, index) => {
+            const isCover = coverPath === photo.path
+            return (
+              <div
+                className={`space-y-2.5 rounded-xl border p-3 transition-colors ${
+                  isCover
+                    ? "border-primary/50 bg-primary/5"
+                    : "border-border bg-card"
+                }`}
+                key={photo.path}
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="relative aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    <Image
+                      alt={photo.caption || `Foto kegiatan ${index + 1}`}
+                      className="object-cover"
+                      fill
+                      sizes="96px"
+                      src={photo.url}
+                    />
+                    {isCover ? (
+                      <span className="absolute top-1 left-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-xs">
+                        Sampul
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      aria-label={`Pindahkan foto ${index + 1} ke atas`}
+                      disabled={index === 0}
+                      onClick={() => movePhoto(index, -1)}
+                      size="icon-sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      aria-label={`Pindahkan foto ${index + 1} ke bawah`}
+                      disabled={index === photos.length - 1}
+                      onClick={() => movePhoto(index, 1)}
+                      size="icon-sm"
+                      type="button"
+                      variant="ghost"
+                    >
+                      <ArrowDown />
+                    </Button>
+                    <Button
+                      aria-label={`Hapus foto ${index + 1}`}
+                      onClick={() => void removePhoto(index)}
+                      size="icon-sm"
+                      type="button"
+                      variant="destructive"
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
                 <Input
                   aria-label={`Caption foto ${index + 1}`}
                   maxLength={300}
@@ -271,49 +314,29 @@ export function ActivityPhotoManager({
                   placeholder="Caption foto (opsional)"
                   value={photo.caption}
                 />
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    checked={coverPath === photo.path}
-                    name="coverChoice"
-                    onChange={() => chooseCover(photo.path)}
-                    type="radio"
-                  />
-                  Jadikan foto sampul
-                </label>
-              </div>
-              <div className="flex items-start justify-end gap-1 sm:flex-col">
                 <Button
-                  aria-label={`Pindahkan foto ${index + 1} ke atas`}
-                  disabled={index === 0}
-                  onClick={() => movePhoto(index, -1)}
-                  size="icon-sm"
+                  aria-pressed={isCover}
+                  className="w-full justify-center"
+                  onClick={() => chooseCover(photo.path)}
+                  size="sm"
                   type="button"
-                  variant="ghost"
+                  variant={isCover ? "default" : "outline"}
                 >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  aria-label={`Pindahkan foto ${index + 1} ke bawah`}
-                  disabled={index === photos.length - 1}
-                  onClick={() => movePhoto(index, 1)}
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  <ArrowDown />
-                </Button>
-                <Button
-                  aria-label={`Hapus foto ${index + 1}`}
-                  onClick={() => void removePhoto(index)}
-                  size="icon-sm"
-                  type="button"
-                  variant="destructive"
-                >
-                  <Trash2 />
+                  {isCover ? (
+                    <>
+                      <Check aria-hidden="true" className="size-3.5" />
+                      Foto sampul terpilih
+                    </>
+                  ) : (
+                    <>
+                      <Star aria-hidden="true" className="size-3.5" />
+                      Jadikan foto sampul
+                    </>
+                  )}
                 </Button>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">

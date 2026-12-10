@@ -18,7 +18,7 @@ export function PublicFooter({
   const socialLinks = Object.entries(profile?.social_links ?? {})
 
   return (
-    <footer className="relative isolate mt-auto overflow-hidden bg-footer-bg pt-10 pb-6 text-footer-foreground sm:pt-12 lg:pt-14">
+    <footer className="relative isolate mt-auto overflow-hidden bg-footer-bg pt-10 pb-20 text-footer-foreground sm:pt-12 sm:pb-16 lg:pt-14 lg:pb-8">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden select-none"
@@ -84,7 +84,7 @@ export function PublicFooter({
             ) : null}
           </div>
         </div>
-        <div className="mt-10 flex flex-col gap-2 border-t border-footer-border pt-5 text-xs text-footer-muted sm:mt-12 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-2 border-t border-footer-border pt-5 text-xs text-footer-muted sm:mt-12 sm:flex-row sm:items-center sm:justify-between lg:pr-40">
           <span>
             © {new Date().getFullYear()} staffmarketingCTHI
           </span>

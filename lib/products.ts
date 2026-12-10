@@ -27,6 +27,7 @@ const publicProductSchema = z.object({
   price: z.number().int(),
   variants: z.unknown().optional(),
   is_pinned: z.boolean().optional(),
+  sort_order: z.number().int().optional(),
   is_preorder: z.boolean().optional(),
   preorder_days: z.number().int().nullable().optional(),
   order_url: z.string().nullable(),
@@ -82,6 +83,13 @@ async function fetchPublicProducts<Row>(
           "Tabel katalog produk belum tersedia di Supabase. Terapkan migrasi produk, lalu muat ulang schema cache API."
         )
       }
+      if (
+        status === 400 &&
+        body.includes('"42703"') &&
+        body.includes("sort_order")
+      ) {
+        throw new Error("MISSING_PRODUCTS_SORT_ORDER")
+      }
     },
   })
 }
@@ -97,21 +105,42 @@ export async function getPublicProducts({
   search?: string
   prioritizePinned?: boolean
 } = {}) {
-  const query = new URLSearchParams({
-    select: productSelect,
-    status: "eq.published",
-    deleted_at: "is.null",
-    order: prioritizePinned
-      ? "is_pinned.desc,created_at.desc"
-      : "created_at.desc",
-  })
   const safeSearch = search ? sanitizePostgrestIlike(search) : ""
-  if (safeSearch) query.set("name", `ilike.*${safeSearch}*`)
   const from = (page - 1) * pageSize
-  return fetchPublicProducts(query, publicProductSchema, {
-    from,
-    to: from + pageSize - 1,
-  })
+  const buildQuery = (withSortOrder: boolean) => {
+    const query = new URLSearchParams({
+      select: productSelect,
+      status: "eq.published",
+      deleted_at: "is.null",
+      order: withSortOrder
+        ? prioritizePinned
+          ? "is_pinned.desc,sort_order.asc,created_at.desc"
+          : "sort_order.asc,created_at.desc"
+        : prioritizePinned
+          ? "is_pinned.desc,created_at.desc"
+          : "created_at.desc",
+    })
+    if (safeSearch) query.set("name", `ilike.*${safeSearch}*`)
+    return query
+  }
+
+  try {
+    return await fetchPublicProducts(buildQuery(true), publicProductSchema, {
+      from,
+      to: from + pageSize - 1,
+    })
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "MISSING_PRODUCTS_SORT_ORDER"
+    ) {
+      return fetchPublicProducts(buildQuery(false), publicProductSchema, {
+        from,
+        to: from + pageSize - 1,
+      })
+    }
+    throw error
+  }
 }
 
 export async function getPublicProductBySlug(slug: string) {

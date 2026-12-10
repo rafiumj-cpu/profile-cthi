@@ -3,6 +3,9 @@
 import Link from "next/link"
 import { useActionState, useState } from "react"
 
+import { Check } from "lucide-react"
+
+import { RelationMultiSelect } from "@/app/staffcthi/(protected)/_components/relation-multi-select"
 import {
   saveArticle,
   type ArticleActionState,
@@ -121,7 +124,7 @@ export function ArticleForm({
         />
       ))}
 
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
           <FieldGroup>
             <Field>
@@ -169,7 +172,13 @@ export function ArticleForm({
           </Field>
         </div>
 
-        <aside className="space-y-6">
+        <aside
+          className={`space-y-6 lg:sticky lg:self-start lg:overflow-y-auto lg:pr-1 ${
+            dialogMode
+              ? "lg:top-0 lg:max-h-[calc(100dvh-8rem)]"
+              : "lg:top-20 lg:max-h-[calc(100dvh-6rem)]"
+          }`}
+        >
           <section className="space-y-4 rounded-xl border bg-card p-4">
             <h2 className="font-heading font-semibold">Publikasi</h2>
             <Field>
@@ -206,8 +215,7 @@ export function ArticleForm({
                   Highlight / Pin di Beranda
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  Prioritaskan artikel ini tampil pada bagian artikel di
-                  beranda.
+                  Maksimal 2 artikel yang dapat di-pin di halaman beranda.
                 </p>
               </div>
               <Switch
@@ -263,20 +271,31 @@ export function ArticleForm({
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Tag</legend>
               {tags.length ? (
-                <div className="flex flex-wrap gap-2">
-                  {tags.map((tag) => (
-                    <label
-                      className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
-                      key={tag.id}
-                    >
-                      <input
-                        checked={selectedTags.has(tag.id)}
-                        onChange={() => toggleTag(tag.id)}
-                        type="checkbox"
-                      />
-                      {tag.name}
-                    </label>
-                  ))}
+                <div className="flex flex-wrap gap-1.5">
+                  {tags.map((tag) => {
+                    const checked = selectedTags.has(tag.id)
+                    return (
+                      <label
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+                          checked
+                            ? "border-primary/45 bg-primary/10 text-primary"
+                            : "border-border bg-background/60 text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                        }`}
+                        key={tag.id}
+                      >
+                        <input
+                          checked={checked}
+                          className="sr-only"
+                          onChange={() => toggleTag(tag.id)}
+                          type="checkbox"
+                        />
+                        {checked ? (
+                          <Check aria-hidden="true" className="size-3" />
+                        ) : null}
+                        <span>#{tag.name}</span>
+                      </label>
+                    )
+                  })}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">
@@ -290,31 +309,20 @@ export function ArticleForm({
             </fieldset>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Produk terkait</legend>
-              {products.length ? (
-                <div className="flex max-h-52 flex-col gap-2 overflow-y-auto">
-                  {products.map((product) => (
-                    <label
-                      className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
-                      key={product.id}
-                    >
-                      <input
-                        checked={selectedProducts.has(product.id)}
-                        onChange={() => toggleProduct(product.id)}
-                        type="checkbox"
-                      />
-                      {product.name}
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Belum ada produk. Tambahkan melalui{" "}
-                  <Link className="underline" href="/staffcthi/produk">
-                    Katalog Produk
-                  </Link>
-                  .
-                </p>
-              )}
+              <RelationMultiSelect
+                emptyHref="/staffcthi/produk"
+                emptyLinkLabel="Katalog Produk"
+                emptyPrefix="Belum ada produk. Tambahkan melalui"
+                items={products.map((product) => ({
+                  id: product.id,
+                  label: product.name,
+                }))}
+                maxHeightClass="max-h-56"
+                onClear={() => setSelectedProducts(new Set())}
+                onToggle={toggleProduct}
+                searchPlaceholder="Cari nama produk..."
+                selectedIds={selectedProducts}
+              />
             </fieldset>
           </section>
 

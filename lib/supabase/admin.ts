@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js"
 import { z } from "zod"
 
 import { getSupabasePublicEnv } from "@/lib/env"
+import { fetchWithRetry } from "@/lib/supabase/fetch-retry"
 
 const serviceRoleEnvSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
@@ -16,6 +17,9 @@ export function createSupabaseAdminClient() {
   })
 
   return createClient(NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    global: {
+      fetch: fetchWithRetry,
+    },
     auth: {
       autoRefreshToken: false,
       persistSession: false,

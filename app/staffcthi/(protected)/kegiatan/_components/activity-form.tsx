@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useActionState, useState } from "react"
 
+import { RelationMultiSelect } from "@/app/staffcthi/(protected)/_components/relation-multi-select"
 import {
   saveActivity,
   type ActivityActionState,
@@ -94,7 +95,7 @@ export function ActivityForm({
         />
       ))}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="space-y-6">
           <FieldGroup>
             <Field>
@@ -163,7 +164,13 @@ export function ActivityForm({
           </FieldGroup>
         </div>
 
-        <aside className="space-y-5">
+        <aside
+          className={`space-y-5 lg:sticky lg:self-start lg:overflow-y-auto lg:pr-1 ${
+            dialogMode
+              ? "lg:top-0 lg:max-h-[calc(100dvh-8rem)]"
+              : "lg:top-20 lg:max-h-[calc(100dvh-6rem)]"
+          }`}
+        >
           <section className="space-y-4 rounded-xl border bg-card p-4">
             <h2 className="font-heading font-semibold">Publikasi</h2>
             <Field>
@@ -228,31 +235,20 @@ export function ActivityForm({
             </div>
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Produk terkait</legend>
-              {products.length ? (
-                <div className="flex max-h-52 flex-col gap-2 overflow-y-auto">
-                  {products.map((product) => (
-                    <label
-                      className="flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm"
-                      key={product.id}
-                    >
-                      <input
-                        checked={selectedProducts.has(product.id)}
-                        onChange={() => toggleProduct(product.id)}
-                        type="checkbox"
-                      />
-                      {product.name}
-                    </label>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Belum ada produk. Tambahkan melalui{" "}
-                  <Link className="underline" href="/staffcthi/produk">
-                    Katalog Produk
-                  </Link>
-                  .
-                </p>
-              )}
+              <RelationMultiSelect
+                emptyHref="/staffcthi/produk"
+                emptyLinkLabel="Katalog Produk"
+                emptyPrefix="Belum ada produk. Tambahkan melalui"
+                items={products.map((product) => ({
+                  id: product.id,
+                  label: product.name,
+                }))}
+                maxHeightClass="max-h-56"
+                onClear={() => setSelectedProducts(new Set())}
+                onToggle={toggleProduct}
+                searchPlaceholder="Cari nama produk..."
+                selectedIds={selectedProducts}
+              />
             </fieldset>
           </section>
           <section className="space-y-3 rounded-xl border bg-card p-4">

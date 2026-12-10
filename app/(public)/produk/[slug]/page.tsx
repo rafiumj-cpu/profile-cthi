@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react"
 
+import { JsonLd } from "@/components/json-ld"
 import { Separator } from "@/components/ui/separator"
 
 import { getCompanyProfile } from "@/lib/company"
@@ -20,6 +21,8 @@ import { parseProductImages } from "@/lib/product-images"
 import { getYouTubeVideoId } from "@/lib/product-testimonials"
 import { parseProductVariants } from "@/lib/product-variants"
 import { getPublicProductBySlug } from "@/lib/products"
+import { getSiteUrl } from "@/lib/site"
+import { formatTitleCase } from "@/lib/title-case"
 
 import { ProductImageGallery } from "../_components/product-image-gallery"
 import { ProductPriceBox } from "../_components/product-price-box"
@@ -74,6 +77,50 @@ export default async function ProductDetailPage({
 
   const baseWhatsAppUrl = getWhatsAppBaseUrl(profile.whatsapp)
   const variants = parseProductVariants(product.variants)
+  const images = parseProductImages(product.image_url)
+  const name = profile.name || "CompCTHI"
+  const siteUrl = getSiteUrl()
+  const productUrl = new URL(
+    `/produk/${encodeURIComponent(product.slug)}`,
+    siteUrl
+  ).toString()
+  const availability = product.is_preorder
+    ? "https://schema.org/PreOrder"
+    : "https://schema.org/InStock"
+  const variantPrices = variants.map((variant) => variant.price)
+  const productJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description:
+      product.summary ||
+      product.description?.replace(/\s+/g, " ").slice(0, 200) ||
+      `Informasi dan harga ${product.name} dari ${name}.`,
+    ...(images.length > 0 ? { image: images } : {}),
+    url: productUrl,
+    brand: {
+      "@type": "Organization",
+      name,
+    },
+    offers:
+      variants.length > 0
+        ? {
+            "@type": "AggregateOffer",
+            priceCurrency: "IDR",
+            lowPrice: Math.min(...variantPrices),
+            highPrice: Math.max(...variantPrices),
+            offerCount: variants.length,
+            availability,
+            url: productUrl,
+          }
+        : {
+            "@type": "Offer",
+            priceCurrency: "IDR",
+            price: product.price,
+            availability,
+            url: productUrl,
+          },
+  }
   const articles = (product.article_products ?? [])
     .map(({ articles: article }) => article)
     .filter((article) => article !== null)
@@ -83,6 +130,7 @@ export default async function ProductDetailPage({
 
   return (
     <main className="w-full min-w-0 flex-1">
+      <JsonLd data={productJsonLd} />
       <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         <div className="flex flex-wrap items-center gap-2.5 text-sm">
           <Link
@@ -259,7 +307,7 @@ export default async function ProductDetailPage({
                   ) : null}
                   <h3 className="text-lg leading-snug font-semibold tracking-tight text-text transition-colors group-hover:text-primary">
                     <Link href={`/artikel/${article.slug}`}>
-                      {article.title}
+                      {formatTitleCase(article.title)}
                     </Link>
                   </h3>
                   {article.excerpt ? (

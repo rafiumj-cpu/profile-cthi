@@ -32,31 +32,35 @@ export function PublicPageHero({
           className="pointer-events-none absolute -bottom-28 left-1/3 size-64 rounded-full bg-hero-glow-soft blur-3xl"
         />
 
-        <MotionFadeIn className="relative z-10 px-5 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-14" immediate y={12}>
+        <MotionFadeIn
+          className="relative z-10 px-5 py-7 sm:px-8 sm:py-10 lg:px-10 lg:py-12"
+          immediate
+          y={12}
+        >
           <div
-            className={`grid grid-cols-1 gap-8 ${
+            className={`grid grid-cols-1 gap-6 sm:gap-8 ${
               aside ? "lg:grid-cols-[1.25fr_auto] lg:items-end lg:gap-12" : ""
             }`}
           >
-            <div className="flex flex-col items-start gap-4">
+            <div className="flex flex-col items-start gap-3 sm:gap-4">
               <Link
-                className="inline-flex items-center gap-2 rounded-full border border-hero-border bg-hero-foreground/10 px-4 py-1.5 text-xs font-medium text-hero-foreground/90 backdrop-blur-sm transition hover:bg-hero-foreground/20 hover:text-hero-foreground"
+                className="inline-flex items-center gap-2 rounded-full border border-hero-border bg-hero-foreground/10 px-3.5 py-1.5 text-xs font-medium text-hero-foreground/90 backdrop-blur-sm transition hover:bg-hero-foreground/20 hover:text-hero-foreground sm:px-4"
                 href={backHref}
               >
                 <ArrowLeft aria-hidden="true" size={14} />
                 {backLabel}
               </Link>
 
-              <p className="text-xs font-semibold tracking-[0.17em] text-hero-eyebrow uppercase">
+              <p className="text-[11px] font-semibold tracking-[0.17em] text-hero-eyebrow uppercase sm:text-xs">
                 {eyebrow}
               </p>
 
-              <h1 className="max-w-3xl text-3xl leading-[1.08] font-bold tracking-tight sm:text-4xl lg:text-5xl xl:text-[3.35rem]">
+              <h1 className="max-w-3xl text-2xl leading-tight font-bold tracking-tight sm:text-3xl lg:text-4xl xl:text-[2.75rem]">
                 {title}
               </h1>
 
               {description ? (
-                <p className="max-w-2xl text-base leading-relaxed text-hero-foreground/85 sm:text-lg">
+                <p className="max-w-2xl text-sm leading-relaxed text-hero-foreground/85 sm:text-base">
                   {description}
                 </p>
               ) : null}

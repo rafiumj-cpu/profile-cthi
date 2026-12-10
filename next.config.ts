@@ -20,10 +20,13 @@ const allowedDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
 const nextConfig: NextConfig = {
   ...(allowedDevOrigins.length ? { allowedDevOrigins } : {}),
   images: {
+    formats: ["image/avif", "image/webp"],
     remotePatterns: supabaseImagePattern ? [supabaseImagePattern] : [],
   },
   experimental: {
     agentUpgrade: "security",
+    // Inline compact Tailwind CSS in production SSR HTML to eliminate render-blocking stylesheet requests (LCP/FCP).
+    inlineCss: true,
     serverActions: {
       bodySizeLimit: "12mb",
     },

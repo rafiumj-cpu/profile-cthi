@@ -14,7 +14,7 @@ import {
 import { getCompanyProfile } from "@/lib/company"
 import { getSiteUrl } from "@/lib/site"
 
-import { ProductCard } from "../../produk/_components/product-card"
+import { RelatedProductsSection } from "../../_components/related-products-section"
 import { ArticleCard } from "../_components/article-card"
 
 export const revalidate = 60
@@ -203,25 +203,7 @@ export default async function ArticleDetailPage({
         />
       </article>
 
-      {relatedProducts.length ? (
-        <section className="bg-surface-subtle py-12 sm:py-16">
-          <div className="mx-auto w-full max-w-7xl space-y-7 px-4 sm:px-6 lg:px-8">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
-                Rekomendasi Pilihan
-              </p>
-              <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
-                Produk terkait
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {relatedProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
+      <RelatedProductsSection products={relatedProducts} />
 
       {related.length ? (
         <section className="mx-auto w-full max-w-7xl space-y-7 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">

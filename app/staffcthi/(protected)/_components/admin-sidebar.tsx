@@ -41,7 +41,6 @@ const contentNav: AdminNavGroupItem[] = [
     icon: <FileTextIcon />,
     items: [
       { title: "Semua Artikel", url: "/staffcthi/artikel" },
-      { title: "Tulis Artikel", url: "/staffcthi/artikel/baru" },
       { title: "Kategori & Tag", url: "/staffcthi/kategori" },
     ],
   },
@@ -49,19 +48,13 @@ const contentNav: AdminNavGroupItem[] = [
     title: "Produk",
     url: "/staffcthi/produk",
     icon: <PackageIcon />,
-    items: [
-      { title: "Katalog Produk", url: "/staffcthi/produk" },
-      { title: "Tambah Produk", url: "/staffcthi/produk/baru" },
-    ],
+    items: [{ title: "Katalog Produk", url: "/staffcthi/produk" }],
   },
   {
     title: "Kegiatan",
     url: "/staffcthi/kegiatan",
     icon: <CalendarDaysIcon />,
-    items: [
-      { title: "Dokumentasi", url: "/staffcthi/kegiatan" },
-      { title: "Tambah Kegiatan", url: "/staffcthi/kegiatan/baru" },
-    ],
+    items: [{ title: "Dokumentasi", url: "/staffcthi/kegiatan" }],
   },
 ]
 

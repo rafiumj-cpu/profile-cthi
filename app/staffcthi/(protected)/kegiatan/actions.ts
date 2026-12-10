@@ -13,6 +13,7 @@ import {
 } from "@/lib/media"
 import { getUniqueSlug, SlugError, slugSchema } from "@/lib/slug"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { formatTitleCase } from "@/lib/title-case"
 
 export type ActivityActionState = {
   message?: string
@@ -320,7 +321,7 @@ export async function saveActivity(
     "save_activity",
     {
       p_activity_id: activityIdValue ?? null,
-      p_title: parsed.data.title,
+      p_title: formatTitleCase(parsed.data.title),
       p_slug: slug,
       p_event_date: parsed.data.eventDate,
       p_location: parsed.data.location || null,
@@ -367,6 +368,7 @@ export async function saveActivity(
   }
 
   invalidateActivities(existingActivity?.slug, slug)
+  revalidatePath(`/staffcthi/kegiatan/${savedId}`)
   const removedPaths = [...oldPaths].filter(
     (path) => !photoPaths.includes(path)
   )

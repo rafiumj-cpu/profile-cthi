@@ -37,9 +37,23 @@ function pageHref(
   return `/artikel${suffix ? `?${suffix}` : ""}`
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  const profile = await getCompanyProfile()
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>
+}): Promise<Metadata> {
+  const [params, profile] = await Promise.all([
+    searchParams,
+    getCompanyProfile(),
+  ])
   const name = profile.name || "CompCTHI"
+  const q = getParam(params.q).trim()
+  const category = getParam(params.kategori).trim()
+  const tag = getParam(params.tag).trim()
+  const page = Number.parseInt(getParam(params.page) || "1", 10)
+  const hasFilters =
+    Boolean(q || category || tag) || (Number.isSafeInteger(page) && page > 1)
+
   return {
     title: `Artikel | ${name}`,
     description: `Artikel edukasi dan informasi dari ${name}.`,
@@ -48,7 +62,9 @@ export async function generateMetadata(): Promise<Metadata> {
       title: `Artikel | ${name}`,
       description: `Artikel edukasi dan informasi dari ${name}.`,
       url: "/artikel",
+      ...(profile.logo_url ? { images: [profile.logo_url] } : {}),
     },
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
   }
 }
 
@@ -221,10 +237,10 @@ export default async function ArticlesPage({
         ) : null}
 
         {result.articles.length ? (
-          <MotionStagger className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <MotionStagger className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
             {result.articles.map((article) => (
               <MotionStaggerItem key={article.id}>
-                <ArticleCard article={article} />
+                <ArticleCard article={article} compact />
               </MotionStaggerItem>
             ))}
           </MotionStagger>

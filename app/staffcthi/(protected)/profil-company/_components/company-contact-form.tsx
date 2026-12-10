@@ -21,7 +21,9 @@ export function CompanyContactForm({ profile }: { profile: CompanyProfile }) {
 
   return (
     <form action={formAction} className="space-y-6">
-      <section className="space-y-5 rounded-xl border bg-card p-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="space-y-6">
+          <section className="space-y-5 rounded-xl border bg-card p-6">
         <div>
           <h2 className="font-heading text-lg font-semibold">Kontak</h2>
           <p className="text-sm text-muted-foreground">
@@ -120,13 +122,26 @@ export function CompanyContactForm({ profile }: { profile: CompanyProfile }) {
             label="Komunitas"
             name="komunitas"
           />
-        </FieldGroup>
-      </section>
+          </FieldGroup>
+          </section>
+        </div>
 
-      <FormStatusMessage state={state} />
-      <Button disabled={pending} type="submit">
-        {pending ? "Menyimpan..." : "Simpan kontak"}
-      </Button>
+        <aside className="space-y-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:pr-1">
+          <section className="space-y-4 rounded-xl border bg-card p-4">
+            <div>
+              <h2 className="font-heading font-semibold">Publikasi Kontak</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Perubahan kontak dan media sosial akan langsung diperbarui pada
+                halaman Kontak dan footer situs.
+              </p>
+            </div>
+            <FormStatusMessage state={state} />
+            <Button className="w-full" disabled={pending} type="submit">
+              {pending ? "Menyimpan..." : "Simpan kontak"}
+            </Button>
+          </section>
+        </aside>
+      </div>
     </form>
   )
 }

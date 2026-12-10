@@ -20,11 +20,18 @@ export const revalidate = 60
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getCompanyProfile()
   const name = profile.name || "CompCTHI"
+  const description = `Hubungi ${name} melalui formulir kontak atau informasi kontak kami.`
 
   return {
     title: `Kontak ${name}`,
-    description: `Hubungi ${name} melalui formulir kontak atau informasi kontak kami.`,
+    description,
     alternates: { canonical: "/kontak" },
+    openGraph: {
+      title: `Kontak ${name}`,
+      description,
+      url: "/kontak",
+      ...(profile.logo_url ? { images: [profile.logo_url] } : {}),
+    },
   }
 }
 
@@ -77,16 +84,16 @@ export default async function ContactPage() {
         title="Mari terhubung bersama CTHI"
       />
 
-      <section className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.2fr_0.8fr] lg:items-start lg:gap-10 lg:px-8">
-        <MotionFadeIn className="min-w-0 rounded-[28px] border border-border bg-surface p-6 shadow-surface sm:p-8 lg:p-10">
-          <div className="mb-7 space-y-2">
-            <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
+      <section className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:gap-8 sm:px-6 sm:py-16 lg:grid-cols-[1.2fr_0.8fr] lg:items-start lg:gap-10 lg:px-8">
+        <MotionFadeIn className="min-w-0 rounded-2xl border border-border bg-surface p-4 shadow-surface sm:rounded-[28px] sm:p-8 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto lg:p-10">
+          <div className="mb-4 space-y-1 sm:mb-7 sm:space-y-2">
+            <p className="text-[11px] font-semibold tracking-[0.17em] text-primary uppercase sm:text-xs">
               Formulir Pesan
             </p>
-            <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
+            <h2 className="text-xl font-semibold tracking-tight text-text sm:text-3xl">
               Kirim pesan langsung
             </h2>
-            <p className="text-sm leading-relaxed text-text-muted">
+            <p className="text-xs leading-relaxed text-text-muted sm:text-sm">
               Lengkapi data di bawah ini dan ceritakan kebutuhan atau kendala
               Anda.
             </p>

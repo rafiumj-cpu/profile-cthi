@@ -1,27 +1,14 @@
-import Image from "next/image"
 import Link from "next/link"
 import { z } from "zod"
 
 import { ProductCreateDialog } from "./_components/product-create-dialog"
-import {
-  DeleteProductButton,
-  ToggleProductPinButton,
-} from "./_components/product-list-actions"
+import { ProductOrderTable } from "./_components/product-order-table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { requireStaff } from "@/lib/auth"
-import { parseProductImages } from "@/lib/product-images"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
-const pageSize = 10
+const pageSize = 20
 const statusSchema = z.enum(["draft", "published"])
 
 function pageHref(page: number, q: string, status: string) {
@@ -48,31 +35,56 @@ export default async function AdminProductsPage({
     Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
   const supabase = await createSupabaseServerClient()
 
-  let query = supabase
-    .from("products")
-    .select(
-      "id,name,slug,image_url,price,is_pinned,is_preorder,preorder_days,status",
-      {
-        count: "exact",
-      }
-    )
-    .is("deleted_at", null)
-    .order("is_pinned", { ascending: false })
-    .order("created_at", { ascending: false })
-    .range((page - 1) * pageSize, page * pageSize - 1)
-  if (q) query = query.ilike("name", `%${q}%`)
-  if (status) query = query.eq("status", status)
-  const [
-    { data: products, count, error },
-    { data: articles, error: articlesError },
-  ] = await Promise.all([
-    query,
+  function buildProductsQuery(withSortOrder: boolean) {
+    let query = supabase
+      .from("products")
+      .select(
+        "id,name,slug,image_url,price,is_pinned,is_preorder,preorder_days,status",
+        {
+          count: "exact",
+        }
+      )
+      .is("deleted_at", null)
+      .order("is_pinned", { ascending: false })
+    if (withSortOrder) {
+      query = query.order("sort_order", { ascending: true })
+    }
+    query = query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range((page - 1) * pageSize, page * pageSize - 1)
+    if (q) query = query.ilike("name", `%${q}%`)
+    if (status) query = query.eq("status", status)
+    return query
+  }
+
+  let sortOrderAvailable = true
+  const [productsResult, articlesResult, pinnedCountResult] = await Promise.all([
+    buildProductsQuery(true),
     supabase
       .from("articles")
       .select("id,title")
       .is("deleted_at", null)
       .order("title"),
+    supabase
+      .from("products")
+      .select("id", { count: "exact", head: true })
+      .eq("is_pinned", true)
+      .is("deleted_at", null),
   ])
+
+  let { data: products, count, error } = productsResult
+  const { data: articles, error: articlesError } = articlesResult
+  const { count: pinnedProductsCount, error: pinnedCountError } =
+    pinnedCountResult
+
+  if (error?.code === "42703") {
+    sortOrderAvailable = false
+    const fallbackResult = await buildProductsQuery(false)
+    products = fallbackResult.data
+    count = fallbackResult.count
+    error = fallbackResult.error
+  }
 
   if (error) {
     console.error("Failed to load admin products", error)
@@ -82,7 +94,12 @@ export default async function AdminProductsPage({
     console.error("Failed to load articles for product form", articlesError)
     throw new Error("Daftar artikel tidak dapat dimuat.")
   }
+  if (pinnedCountError) {
+    console.error("Failed to count pinned products", pinnedCountError)
+    throw new Error("Status pin produk tidak dapat dimuat.")
+  }
 
+  const pinnedCount = pinnedProductsCount ?? 0
   const total = count ?? 0
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
 
@@ -97,7 +114,12 @@ export default async function AdminProductsPage({
             Kelola informasi, harga, pemesanan, artikel, dan testimoni produk.
           </p>
         </div>
-        <ProductCreateDialog articles={articles} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={pinnedCount >= 2 ? "default" : "secondary"}>
+            Pin Beranda: {pinnedCount}/2
+          </Badge>
+          <ProductCreateDialog articles={articles} />
+        </div>
       </header>
 
       <form
@@ -127,113 +149,14 @@ export default async function AdminProductsPage({
         </Button>
       </form>
 
-      <div className="shadow-surface overflow-hidden rounded-xl border border-border bg-card max-[560px]:max-w-full">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Produk</TableHead>
-              <TableHead>Harga</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Slug</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {products.length ? (
-              products.map((product) => (
-                <TableRow key={product.id}>
-                  <TableCell className="max-w-72 whitespace-normal">
-                    <div className="flex items-center gap-3">
-                      {(() => {
-                        const images = parseProductImages(product.image_url)
-                        const primaryImage = images[0] ?? null
-                        return (
-                          <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted">
-                            {primaryImage ? (
-                              <Image
-                                alt=""
-                                className="object-cover"
-                                fill
-                                sizes="56px"
-                                src={primaryImage}
-                              />
-                            ) : null}
-                            {images.length > 1 ? (
-                              <span className="absolute bottom-0.5 right-0.5 rounded bg-surface/90 px-1 text-[10px] font-semibold text-text shadow-xs">
-                                {images.length}
-                              </span>
-                            ) : null}
-                          </div>
-                        )
-                      })()}
-                      <div className="flex flex-col gap-1">
-                        <span className="font-medium">{product.name}</span>
-                        <div className="flex flex-wrap gap-1">
-                          {product.is_pinned ? (
-                            <Badge variant="default">Pin Beranda</Badge>
-                          ) : null}
-                          {product.is_preorder ? (
-                            <Badge className="w-fit" variant="outline">
-                              {product.preorder_days
-                                ? `Pre-Order ${product.preorder_days} hari`
-                                : "Pre-Order"}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {new Intl.NumberFormat("id-ID", {
-                      style: "currency",
-                      currency: "IDR",
-                      maximumFractionDigits: 0,
-                    }).format(product.price)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        product.status === "published" ? "default" : "secondary"
-                      }
-                    >
-                      {product.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-48 truncate text-muted-foreground">
-                    {product.slug}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-2">
-                      <ToggleProductPinButton
-                        productId={product.id}
-                        isPinned={Boolean(product.is_pinned)}
-                      />
-                      <Button
-                        nativeButton={false}
-                        render={<Link href={`/staffcthi/produk/${product.id}`} />}
-                        size="sm"
-                        variant="outline"
-                      >
-                        Ubah
-                      </Button>
-                      <DeleteProductButton productId={product.id} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  className="py-10 text-center text-muted-foreground"
-                  colSpan={5}
-                >
-                  Belum ada produk.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      <ProductOrderTable
+        isFiltered={Boolean(q || status)}
+        pinnedCount={pinnedCount}
+        products={products ?? []}
+        sortOrderAvailable={sortOrderAvailable}
+        startIndex={(page - 1) * pageSize}
+        total={total}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground max-[760px]:items-start max-[560px]:flex-col [&>div]:max-[560px]:max-w-full [&>div]:max-[560px]:flex-wrap">
         <p>

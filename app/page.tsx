@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, BookOpen, Camera } from "lucide-react"
 
 import { JsonLd } from "@/components/json-ld"
 import {
@@ -17,13 +17,15 @@ import { getSiteUrl } from "@/lib/site"
 
 import { AboutHighlight } from "./_components/about-highlight"
 import { DailyOnionPriceSlider } from "./_components/daily-onion-price-slider"
+import {
+  FeaturedShowcase,
+  type ShowcaseItem,
+} from "./_components/featured-showcase"
 import { FloatingContactButton } from "./_components/floating-contact-button"
 import { HeroSection } from "./_components/hero-section"
 import { HomeFooter } from "./_components/home-footer"
 import { HomepageHeader } from "./_components/homepage-header"
 import { ServicesSection } from "./_components/services-section"
-import { ArticleCard } from "./(public)/artikel/_components/article-card"
-import { ActivityCard } from "./(public)/kegiatan/_components/activity-card"
 import { ProductCard } from "./(public)/produk/_components/product-card"
 
 export const revalidate = 60
@@ -57,8 +59,6 @@ const eyebrowClass =
   "text-xs font-semibold tracking-[0.16em] text-primary uppercase"
 const sectionTitleClass =
   "text-2xl leading-tight font-semibold tracking-tight sm:text-3xl lg:text-[2.125rem]"
-const textLinkClass =
-  "inline-flex shrink-0 items-center gap-2 border-b border-border pb-1 text-sm font-semibold text-text transition-all hover:gap-3 hover:text-primary"
 const emptyBoxClass =
   "rounded-2xl border border-dashed border-border px-5 py-8 text-center text-sm text-text-muted"
 const compactFourGridClass =
@@ -76,16 +76,42 @@ export default async function HomePage() {
     getPublicArticles({ page: 1, pageSize: 4, prioritizePinned: true }),
     getPublicActivities(undefined, {
       page: 1,
-      pageSize: 5,
+      pageSize: 4,
       prioritizePinned: true,
     }),
     getPublicProducts({ page: 1, pageSize: 4, prioritizePinned: true }),
     getPublicOnionPriceBoard(),
   ])
 
-  const activities = activitiesRaw.slice(0, 4)
-  const hasMoreActivities = activitiesRaw.length > 4
-  const hasMoreArticles = articleResult.total > 4
+  // Featured layout: 1 large item + up to 3 compact items, followed by a CTA card.
+  const activityItems: ShowcaseItem[] = activitiesRaw
+    .slice(0, 4)
+    .map((activity) => ({
+      id: activity.id,
+      href: `/kegiatan/${activity.slug}`,
+      title: activity.title,
+      imageUrl: activity.cover_url,
+      imageAlt: activity.title,
+      dateTime: activity.event_date,
+      metaLabel: activity.location,
+      metaType: "location",
+      excerpt: activity.description?.replace(/\s+/g, " ").trim() || null,
+      isPinned: activity.is_pinned,
+    }))
+  const articleItems: ShowcaseItem[] = articleResult.articles
+    .slice(0, 4)
+    .map((article) => ({
+      id: article.id,
+      href: `/artikel/${article.slug}`,
+      title: article.title,
+      imageUrl: article.cover_url,
+      imageAlt: "",
+      dateTime: article.published_at,
+      metaLabel: article.categories?.name ?? null,
+      metaType: "category",
+      excerpt: article.excerpt,
+      isPinned: article.is_pinned,
+    }))
   const hasMoreProductsOnDesktop = productResult.total > 4
   const hasMoreProductsOnMobile = productResult.total > 2
 
@@ -149,9 +175,6 @@ export default async function HomePage() {
                   Produk untuk pertanian
                 </h2>
               </div>
-              <Link className={textLinkClass} href="/produk">
-                Semua Produk <ArrowRight aria-hidden="true" size={16} />
-              </Link>
             </MotionFadeIn>
             {productResult.data.length ? (
               <>
@@ -210,35 +233,20 @@ export default async function HomePage() {
                   Kegiatan terbaru
                 </h2>
               </div>
-              <Link className={textLinkClass} href="/kegiatan">
-                Semua Kegiatan <ArrowRight aria-hidden="true" size={16} />
-              </Link>
             </MotionFadeIn>
-            {activities.length ? (
-              <>
-                <MotionStagger className={compactFourGridClass}>
-                  {activities.map((activity) => (
-                    <MotionStaggerItem key={activity.id}>
-                      <ActivityCard activity={activity} compact />
-                    </MotionStaggerItem>
-                  ))}
-                </MotionStagger>
-                {hasMoreActivities ? (
-                  <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:px-6">
-                    <p className="text-sm text-text-muted">
-                      Masih ada dokumentasi kegiatan lainnya. Lihat seluruh
-                      dokumentasi di halaman Kegiatan.
-                    </p>
-                    <Link
-                      className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover sm:text-sm"
-                      href="/kegiatan"
-                    >
-                      Buka Halaman Kegiatan
-                      <ArrowRight aria-hidden="true" size={15} />
-                    </Link>
-                  </div>
-                ) : null}
-              </>
+            {activityItems.length ? (
+              <MotionFadeIn>
+                <FeaturedShowcase
+                  cta={{
+                    href: "/kegiatan",
+                    label: "Lihat Semua Kegiatan",
+                  }}
+                  fallbackIcon={Camera}
+                  fallbackLabel="Dokumentasi kegiatan"
+                  featuredCtaLabel="Lihat dokumentasi"
+                  items={activityItems}
+                />
+              </MotionFadeIn>
             ) : (
               <p className={emptyBoxClass}>
                 Dokumentasi kegiatan terbaru akan tampil di sini.
@@ -259,38 +267,20 @@ export default async function HomePage() {
                 Belajar bersama CTHI
               </h2>
             </div>
-            <Link className={textLinkClass} href="/artikel">
-              Semua Artikel <ArrowRight aria-hidden="true" size={16} />
-            </Link>
           </MotionFadeIn>
-          {articleResult.articles.length ? (
-            <>
-              <MotionStagger className={compactFourGridClass}>
-                {articleResult.articles.map((article) => (
-                  <MotionStaggerItem key={article.id}>
-                    <ArticleCard article={article} compact />
-                  </MotionStaggerItem>
-                ))}
-              </MotionStagger>
-              {hasMoreArticles ? (
-                <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-border bg-surface-subtle p-4 sm:flex-row sm:items-center sm:px-6">
-                  <p className="text-sm text-text-muted">
-                    Tersedia{" "}
-                    <strong className="font-semibold text-text">
-                      {articleResult.total}
-                    </strong>{" "}
-                    artikel edukasi. Baca selengkapnya di halaman Artikel.
-                  </p>
-                  <Link
-                    className="inline-flex shrink-0 items-center gap-2 rounded-full bg-primary px-5 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-primary-hover sm:text-sm"
-                    href="/artikel"
-                  >
-                    Buka Halaman Artikel
-                    <ArrowRight aria-hidden="true" size={15} />
-                  </Link>
-                </div>
-              ) : null}
-            </>
+          {articleItems.length ? (
+            <MotionFadeIn>
+              <FeaturedShowcase
+                cta={{
+                  href: "/artikel",
+                  label: "Lihat Semua Artikel",
+                }}
+                fallbackIcon={BookOpen}
+                fallbackLabel="Wawasan CTHI"
+                featuredCtaLabel="Baca artikel"
+                items={articleItems}
+              />
+            </MotionFadeIn>
           ) : (
             <p className={emptyBoxClass}>
               Artikel terbaru akan tampil di sini.

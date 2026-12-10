@@ -10,10 +10,12 @@ import {
   PlayCircle,
 } from "lucide-react"
 
+import { JsonLd } from "@/components/json-ld"
 import { getPublicActivityBySlug } from "@/lib/activities"
 import { getCompanyProfile } from "@/lib/company"
+import { getSiteUrl } from "@/lib/site"
 
-import { ProductCard } from "../../produk/_components/product-card"
+import { RelatedProductsSection } from "../../_components/related-products-section"
 import {
   ActivityPhotoSlider,
   type ActivitySliderPhoto,
@@ -57,12 +59,41 @@ export default async function ActivityDetailPage({
 }: {
   params: Promise<{ slug: string }>
 }) {
-  const { slug } = await params
+  const [{ slug }, profile] = await Promise.all([params, getCompanyProfile()])
   const activity = await getPublicActivityBySlug(slug)
   if (!activity) notFound()
   const relatedProducts = (activity.activity_products ?? [])
     .map(({ products }) => products)
     .filter((product) => product !== null)
+  const name = profile.name || "CompCTHI"
+  const siteUrl = getSiteUrl()
+  const activityUrl = new URL(
+    `/kegiatan/${encodeURIComponent(activity.slug)}`,
+    siteUrl
+  ).toString()
+  const eventJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    name: activity.title,
+    startDate: activity.event_date,
+    description:
+      activity.description?.replace(/\s+/g, " ").slice(0, 200) ||
+      `Dokumentasi kegiatan ${activity.title} bersama ${name}.`,
+    ...(activity.cover_url ? { image: [activity.cover_url] } : {}),
+    ...(activity.location
+      ? {
+          location: {
+            "@type": "Place",
+            name: activity.location,
+          },
+        }
+      : {}),
+    organizer: {
+      "@type": "Organization",
+      name,
+    },
+    url: activityUrl,
+  }
 
   const formattedDate = new Date(
     `${activity.event_date}T00:00:00`
@@ -96,6 +127,7 @@ export default async function ActivityDetailPage({
 
   return (
     <main className="w-full min-w-0 flex-1">
+      <JsonLd data={eventJsonLd} />
       <article className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 [&_img]:max-w-full">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-2.5 text-sm">
           <Link
@@ -200,25 +232,7 @@ export default async function ActivityDetailPage({
         ) : null}
       </article>
 
-      {relatedProducts.length ? (
-        <section className="bg-surface-subtle py-12 sm:py-16">
-          <div className="mx-auto w-full max-w-7xl space-y-7 px-4 sm:px-6 lg:px-8">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold tracking-[0.17em] text-primary uppercase">
-                Rekomendasi Pilihan
-              </p>
-              <h2 className="text-2xl font-semibold tracking-tight text-text sm:text-3xl">
-                Produk terkait
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {relatedProducts.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
+      <RelatedProductsSection products={relatedProducts} />
     </main>
   )
 }

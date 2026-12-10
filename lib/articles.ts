@@ -7,6 +7,7 @@ import sanitizeHtml from "sanitize-html"
 import { z } from "zod"
 
 import { isArticleDocument } from "@/lib/article-content"
+import { formatTitleCase } from "@/lib/title-case"
 import {
   fetchPublicTable,
   sanitizePostgrestIlike,
@@ -16,7 +17,7 @@ const jsonContentSchema = z.json()
 
 const publicArticleSchema = z.object({
   id: z.uuid(),
-  title: z.string(),
+  title: z.string().transform(formatTitleCase),
   slug: z.string(),
   excerpt: z.string().nullable(),
   content: jsonContentSchema,

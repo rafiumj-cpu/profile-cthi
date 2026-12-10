@@ -84,7 +84,10 @@ export default async function EditActivityPage({
   const coverPhoto = photos.find((photo) => {
     const url = supabase.storage.from("media").getPublicUrl(photo.path)
       .data.publicUrl
-    return url === activity.cover_url
+    return (
+      url === activity.cover_url ||
+      Boolean(activity.cover_url?.endsWith(`/${photo.path}`))
+    )
   })
 
   return (

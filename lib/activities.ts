@@ -4,10 +4,11 @@ import { z } from "zod"
 
 import { getSupabasePublicEnv } from "@/lib/env"
 import { fetchPublicTable } from "@/lib/supabase/public-rest"
+import { formatTitleCase } from "@/lib/title-case"
 
 const publicActivityBaseSchema = z.object({
   id: z.uuid(),
-  title: z.string(),
+  title: z.string().transform(formatTitleCase),
   slug: z.string(),
   event_date: z.iso.date(),
   location: z.string().nullable(),

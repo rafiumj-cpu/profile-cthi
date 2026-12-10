@@ -432,6 +432,23 @@ export async function saveProduct(
     throw error
   }
 
+  let nextSortOrder: number | undefined
+  if (!currentProductId) {
+    const { data: maxOrderRow, error: maxOrderError } = await supabase
+      .from("products")
+      .select("sort_order")
+      .is("deleted_at", null)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (!maxOrderError) {
+      nextSortOrder = (maxOrderRow?.sort_order ?? 0) + 1
+    } else if (maxOrderError.code !== "42703") {
+      console.error("Failed to read next product sort order", maxOrderError)
+    }
+  }
+
   const productPayload = {
     name: parsed.data.name,
     slug,
@@ -445,6 +462,7 @@ export async function saveProduct(
     is_pinned: parsed.data.isPinned,
     is_preorder: parsed.data.isPreorder,
     preorder_days: parsed.data.isPreorder ? parsed.data.preorderDays : null,
+    ...(nextSortOrder !== undefined ? { sort_order: nextSortOrder } : {}),
     ...(!currentProduct ? { author_id: staff.id } : {}),
   }
   const savedProductResult = currentProductId
@@ -792,4 +810,165 @@ export async function toggleProductPin(
 
   invalidateProducts(updatedProduct.slug)
   return {}
+}
+
+async function fetchOrderedActiveProducts(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>
+) {
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, is_pinned, sort_order")
+    .is("deleted_at", null)
+    .order("is_pinned", { ascending: false })
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: true })
+
+  if (error) {
+    if (error.code === "42703") {
+      return {
+        error:
+          "Fitur urutan belum aktif. Terapkan migrasi sort_order produk di Supabase terlebih dahulu.",
+        rows: null,
+      }
+    }
+    console.error("Failed to fetch products for reordering", error)
+    return { error: "Daftar urutan produk tidak dapat dimuat.", rows: null }
+  }
+
+  return { error: null, rows: data }
+}
+
+async function persistProductOrder(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  orderedIds: string[],
+  currentRows: Array<{ id: string; sort_order: number | null }>
+): Promise<ProductActionState> {
+  const { error } = await supabase.rpc("reorder_products", {
+    p_product_ids: orderedIds,
+  })
+  if (!error) {
+    invalidateProducts()
+    return { success: true }
+  }
+
+  // Fallback to direct row updates in deterministic ID order if PostgREST hasn't reloaded the new RPC in schema cache yet (PGRST202).
+  if (error.code === "PGRST202" || error.code === "42883") {
+    const existingOrderMap = new Map(
+      currentRows.map((row) => [row.id, row.sort_order])
+    )
+    const changedUpdates = orderedIds
+      .map((id, idx) => ({ id, nextOrder: idx + 1 }))
+      .filter(({ id, nextOrder }) => existingOrderMap.get(id) !== nextOrder)
+      .sort((a, b) => a.id.localeCompare(b.id))
+
+    for (const { id, nextOrder } of changedUpdates) {
+      const { error: updateError } = await supabase
+        .from("products")
+        .update({ sort_order: nextOrder })
+        .eq("id", id)
+        .is("deleted_at", null)
+
+      if (updateError) {
+        console.error("Failed fallback product order update", updateError)
+        return { message: "Urutan produk gagal disimpan." }
+      }
+    }
+
+    invalidateProducts()
+    return { success: true }
+  }
+
+  console.error("Failed to persist product order", error)
+  return { message: "Urutan produk gagal disimpan." }
+}
+
+export async function moveProductOrder(
+  productId: string,
+  direction: "up" | "down"
+): Promise<ProductActionState> {
+  await requireStaff()
+  const parsedId = productIdSchema.safeParse(productId)
+  const parsedDir = z.enum(["up", "down"]).safeParse(direction)
+  if (!parsedId.success || !parsedDir.success) {
+    return { message: "Parameter urutan produk tidak valid." }
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const { error, rows } = await fetchOrderedActiveProducts(supabase)
+  if (error || !rows) return { message: error ?? "Gagal memuat produk." }
+
+  const index = rows.findIndex((row) => row.id === parsedId.data)
+  if (index === -1) return { message: "Produk tidak ditemukan." }
+
+  const targetIndex = parsedDir.data === "up" ? index - 1 : index + 1
+  if (targetIndex < 0 || targetIndex >= rows.length) {
+    return { message: "Produk sudah berada di batas urutan." }
+  }
+
+  const currentRow = rows[index]!
+  const targetRow = rows[targetIndex]!
+  if (Boolean(currentRow.is_pinned) !== Boolean(targetRow.is_pinned)) {
+    return {
+      message:
+        "Urutan hanya dapat diubah dalam kelompok yang sama (Pin Beranda atau katalog reguler).",
+    }
+  }
+
+  const nextIds = rows.map((row) => row.id)
+  ;[nextIds[index], nextIds[targetIndex]] = [
+    nextIds[targetIndex]!,
+    nextIds[index]!,
+  ]
+
+  return persistProductOrder(supabase, nextIds, rows)
+}
+
+export async function reorderProducts(
+  orderedSliceIds: string[],
+  startIndex: number
+): Promise<ProductActionState> {
+  await requireStaff()
+  const parsedSlice = z.array(productIdSchema).min(1).max(100).safeParse(orderedSliceIds)
+  const parsedStart = z.number().int().min(0).safeParse(startIndex)
+  if (!parsedSlice.success || !parsedStart.success) {
+    return { message: "Data urutan produk tidak valid." }
+  }
+
+  const uniqueSlice = new Set(parsedSlice.data)
+  if (uniqueSlice.size !== parsedSlice.data.length) {
+    return { message: "Daftar urutan produk mengandung duplikat." }
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const { error, rows } = await fetchOrderedActiveProducts(supabase)
+  if (error || !rows) return { message: error ?? "Gagal memuat produk." }
+
+  const currentSlice = rows.slice(
+    parsedStart.data,
+    parsedStart.data + parsedSlice.data.length
+  )
+  if (currentSlice.length !== parsedSlice.data.length) {
+    return { message: "Daftar produk berubah. Muat ulang halaman lalu coba lagi." }
+  }
+
+  const rowMap = new Map(currentSlice.map((row) => [row.id, row]))
+  for (let i = 0; i < parsedSlice.data.length; i += 1) {
+    const incomingId = parsedSlice.data[i]!
+    const incomingRow = rowMap.get(incomingId)
+    const slotRow = currentSlice[i]!
+    if (
+      !incomingRow ||
+      Boolean(incomingRow.is_pinned) !== Boolean(slotRow.is_pinned)
+    ) {
+      return {
+        message:
+          "Urutan berubah atau melampaui batas Pin Beranda. Muat ulang halaman lalu coba lagi.",
+      }
+    }
+  }
+
+  const nextIds = rows.map((row) => row.id)
+  nextIds.splice(parsedStart.data, parsedSlice.data.length, ...parsedSlice.data)
+  return persistProductOrder(supabase, nextIds, rows)
 }

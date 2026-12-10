@@ -14,9 +14,19 @@ import { ActivityCard } from "./_components/activity-card"
 
 export const revalidate = 60
 
-export async function generateMetadata(): Promise<Metadata> {
-  const profile = await getCompanyProfile()
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ tahun?: string | string[] }>
+}): Promise<Metadata> {
+  const [params, profile] = await Promise.all([
+    searchParams,
+    getCompanyProfile(),
+  ])
   const name = profile.name || "CompCTHI"
+  const rawYear = Array.isArray(params.tahun) ? params.tahun[0] : params.tahun
+  const hasYearFilter = Boolean((rawYear ?? "").trim())
+
   return {
     title: `Kegiatan | ${name}`,
     description: `Dokumentasi kegiatan dan acara ${name}.`,
@@ -25,7 +35,9 @@ export async function generateMetadata(): Promise<Metadata> {
       title: `Kegiatan | ${name}`,
       description: `Dokumentasi kegiatan dan acara ${name}.`,
       url: "/kegiatan",
+      ...(profile.logo_url ? { images: [profile.logo_url] } : {}),
     },
+    ...(hasYearFilter ? { robots: { index: false, follow: true } } : {}),
   }
 }
 
@@ -114,10 +126,10 @@ export default async function ActivitiesPage({
         ) : null}
 
         {activities.length ? (
-          <MotionStagger className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <MotionStagger className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
             {activities.map((activity) => (
               <MotionStaggerItem key={activity.id}>
-                <ActivityCard activity={activity} />
+                <ActivityCard activity={activity} compact />
               </MotionStaggerItem>
             ))}
           </MotionStagger>

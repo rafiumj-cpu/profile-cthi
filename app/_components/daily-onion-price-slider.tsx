@@ -1,5 +1,6 @@
 "use client"
 
+import dynamic from "next/dynamic"
 import { useEffect, useMemo, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import {
@@ -9,7 +10,6 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react"
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
 
 import { MotionFadeIn } from "@/components/motion"
 import {
@@ -20,28 +20,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart"
+import { Skeleton } from "@/components/ui/skeleton"
 import type { OnionPriceBoard, OnionPriceItem } from "@/lib/onion-prices"
 
-type OnionChartPoint = {
-  date: string
-  shortDate: string
-  fullDate: string
-  avgPrice: number
-  rangeLabel: string
-}
+import type { OnionChartPoint } from "./onion-price-chart"
 
-const chartConfig = {
-  avgPrice: {
-    label: "Rata-rata",
-    color: "var(--primary)",
-  },
-} satisfies ChartConfig
+const OnionPriceChart = dynamic(
+  () => import("./onion-price-chart").then((mod) => mod.OnionPriceChart),
+  {
+    ssr: false,
+    loading: () => (
+      <Skeleton className="h-[155px] w-full rounded-xl sm:h-[175px]" />
+    ),
+  }
+)
 
 function formatPrice(value: number) {
   return `Rp ${new Intl.NumberFormat("id-ID").format(value)}`
@@ -443,81 +435,11 @@ export function DailyOnionPriceSlider({
               </CardHeader>
 
               <CardContent className="pt-1 pb-2">
-                <ChartContainer
-                  className="aspect-auto h-[155px] w-full sm:h-[175px]"
-                  config={chartConfig}
-                >
-                  <LineChart
-                    accessibilityLayer
-                    data={chartData}
-                    key={activeItem.id}
-                    margin={{
-                      top: 10,
-                      left: 12,
-                      right: 12,
-                      bottom: 0,
-                    }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis
-                      axisLine={false}
-                      dataKey="shortDate"
-                      interval="preserveStartEnd"
-                      minTickGap={8}
-                      tickLine={false}
-                      tickMargin={8}
-                    />
-                    <YAxis
-                      domain={["dataMin - 1000", "dataMax + 1000"]}
-                      hide
-                    />
-                    <ChartTooltip
-                      content={
-                        <ChartTooltipContent
-                          formatter={(value, _name, item) => {
-                            const point = item?.payload as
-                              | OnionChartPoint
-                              | undefined
-                            return (
-                              <div className="flex flex-col gap-0.5">
-                                <span className="font-mono font-semibold text-text tabular-nums">
-                                  {formatPrice(Number(value))}/kg
-                                </span>
-                                {point?.rangeLabel ? (
-                                  <span className="text-[11px] text-text-muted tabular-nums">
-                                    Rentang: {point.rangeLabel}
-                                  </span>
-                                ) : null}
-                              </div>
-                            )
-                          }}
-                          labelFormatter={(_label, payload) => {
-                            const point = payload?.[0]?.payload as
-                              | OnionChartPoint
-                              | undefined
-                            return point?.fullDate ?? ""
-                          }}
-                        />
-                      }
-                      cursor={false}
-                    />
-                    <Line
-                      activeDot={{ r: 5 }}
-                      animationDuration={650}
-                      animationEasing="ease-out"
-                      dataKey="avgPrice"
-                      dot={{
-                        r: 3,
-                        fill: "var(--color-avgPrice)",
-                        strokeWidth: 0,
-                      }}
-                      isAnimationActive={!prefersReducedMotion}
-                      stroke="var(--color-avgPrice)"
-                      strokeWidth={2.5}
-                      type="natural"
-                    />
-                  </LineChart>
-                </ChartContainer>
+                <OnionPriceChart
+                  data={chartData}
+                  itemId={activeItem.id}
+                  prefersReducedMotion={prefersReducedMotion}
+                />
               </CardContent>
 
               <CardFooter className="flex-col items-start gap-1 pt-0 text-xs">

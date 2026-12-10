@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { formatTitleCase } from "@/lib/title-case"
 import { z } from "zod"
 
 const pageSize = 10
@@ -68,6 +69,7 @@ export default async function AdminArticlesPage({
     { data: tags, error: tagsError },
     { data: products, error: productsError },
     articleQuery,
+    { count: pinnedArticlesCount, error: pinnedCountError },
   ] = await Promise.all([
     supabase.from("categories").select("id,name").order("name"),
     supabase.from("tags").select("id,name").order("name"),
@@ -97,6 +99,11 @@ export default async function AdminArticlesPage({
       if (categoryId && !isTrash) query = query.eq("category_id", categoryId)
       return query
     })(),
+    supabase
+      .from("articles")
+      .select("id", { count: "exact", head: true })
+      .eq("is_pinned", true)
+      .is("deleted_at", null),
   ])
 
   if (categoriesError) {
@@ -115,7 +122,12 @@ export default async function AdminArticlesPage({
     console.error("Failed to load admin articles", articleQuery.error)
     throw new Error("Daftar artikel tidak dapat dimuat.")
   }
+  if (pinnedCountError) {
+    console.error("Failed to count pinned articles", pinnedCountError)
+    throw new Error("Status pin artikel tidak dapat dimuat.")
+  }
 
+  const pinnedCount = pinnedArticlesCount ?? 0
   const categoryNames = new Map(
     categories.map((category) => [category.id, category.name])
   )
@@ -139,7 +151,12 @@ export default async function AdminArticlesPage({
             Kelola artikel edukasi, status publikasi, kategori, dan tag.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!isTrash ? (
+            <Badge variant={pinnedCount >= 2 ? "default" : "secondary"}>
+              Pin Beranda: {pinnedCount}/2
+            </Badge>
+          ) : null}
           {staff.role === "super_admin" ? (
             <Button
               nativeButton={false}
@@ -222,7 +239,7 @@ export default async function AdminArticlesPage({
                 <TableRow key={article.id}>
                   <TableCell className="max-w-64 font-medium whitespace-normal">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span>{article.title}</span>
+                      <span>{formatTitleCase(article.title)}</span>
                       {article.is_pinned ? (
                         <Badge variant="default">Pin Beranda</Badge>
                       ) : null}
@@ -252,7 +269,7 @@ export default async function AdminArticlesPage({
                     {article.slug}
                   </TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-2">
+                    <div className="flex items-center justify-end gap-2">
                       {isTrash ? (
                         <RestoreArticleButton articleId={article.id} />
                       ) : (
@@ -260,6 +277,7 @@ export default async function AdminArticlesPage({
                           <ToggleArticlePinButton
                             articleId={article.id}
                             isPinned={Boolean(article.is_pinned)}
+                            pinnedCount={pinnedCount}
                           />
                           <Button
                             nativeButton={false}

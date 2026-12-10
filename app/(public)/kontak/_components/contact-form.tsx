@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { submitContactMessage, type ContactActionState } from "../actions"
 
 const inputClass =
-  "h-11 rounded-xl border-border bg-bg px-3.5 text-sm text-text transition focus-visible:border-primary focus-visible:ring-ring/25"
+  "h-9 rounded-lg border-border bg-bg px-3 text-sm text-text transition focus-visible:border-primary focus-visible:ring-ring/25 sm:h-11 sm:rounded-xl sm:px-3.5"
 
 export function ContactForm() {
   const formRef = useRef<HTMLFormElement>(null)
@@ -26,12 +26,12 @@ export function ContactForm() {
   }, [state])
 
   return (
-    <form action={formAction} className="space-y-6" ref={formRef}>
-      <FieldGroup>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <Field>
+    <form action={formAction} className="space-y-3.5 sm:space-y-6" ref={formRef}>
+      <FieldGroup className="gap-3 sm:gap-5">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-5">
+          <Field className="gap-1.5 sm:gap-2">
             <FieldLabel
-              className="text-sm font-medium text-text"
+              className="text-xs font-medium text-text sm:text-sm"
               htmlFor="contact-name"
             >
               Nama lengkap
@@ -42,13 +42,13 @@ export function ContactForm() {
               id="contact-name"
               maxLength={120}
               name="name"
-              placeholder="Masukkan nama Anda"
+              placeholder="Nama Anda"
               required
             />
           </Field>
-          <Field>
+          <Field className="gap-1.5 sm:gap-2">
             <FieldLabel
-              className="text-sm font-medium text-text"
+              className="text-xs font-medium text-text sm:text-sm"
               htmlFor="contact-email"
             >
               Email
@@ -65,9 +65,9 @@ export function ContactForm() {
             />
           </Field>
         </div>
-        <Field>
+        <Field className="gap-1.5 sm:gap-2">
           <FieldLabel
-            className="text-sm font-medium text-text"
+            className="text-xs font-medium text-text sm:text-sm"
             htmlFor="contact-phone"
           >
             Nomor telepon / WhatsApp (opsional)
@@ -82,9 +82,9 @@ export function ContactForm() {
             type="tel"
           />
         </Field>
-        <Field>
+        <Field className="gap-1.5 sm:gap-2">
           <FieldLabel
-            className="text-sm font-medium text-text"
+            className="text-xs font-medium text-text sm:text-sm"
             htmlFor="contact-subject"
           >
             Subjek
@@ -99,22 +99,22 @@ export function ContactForm() {
             required
           />
         </Field>
-        <Field>
+        <Field className="gap-1.5 sm:gap-2">
           <FieldLabel
-            className="text-sm font-medium text-text"
+            className="text-xs font-medium text-text sm:text-sm"
             htmlFor="contact-message"
           >
             Pesan
           </FieldLabel>
           <Textarea
-            className="rounded-xl border-border bg-bg px-3.5 py-3 text-sm text-text transition focus-visible:border-primary focus-visible:ring-ring/25"
+            className="min-h-20 rounded-lg border-border bg-bg px-3 py-2 text-sm text-text transition focus-visible:border-primary focus-visible:ring-ring/25 sm:min-h-36 sm:rounded-xl sm:px-3.5 sm:py-3"
             id="contact-message"
             maxLength={5000}
             minLength={10}
             name="message"
-            placeholder="Tuliskan pertanyaan, kondisi lahan, atau detail kerja sama yang ingin didiskusikan..."
+            placeholder="Tuliskan pertanyaan, kondisi lahan, atau detail kerja sama..."
             required
-            rows={6}
+            rows={3}
           />
         </Field>
       </FieldGroup>
@@ -144,7 +144,7 @@ export function ContactForm() {
         </p>
       ) : null}
       <button
-        className="inline-flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-primary px-7 py-3 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60"
+        className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:pointer-events-none disabled:opacity-60 sm:min-h-12 sm:w-auto sm:gap-2.5 sm:px-7 sm:py-3"
         disabled={pending}
         type="submit"
       >

@@ -122,7 +122,6 @@ export function AboutHighlight({
                       fill
                       sizes="(max-width: 1024px) 100vw, 48vw"
                       src={gallery[currentIndex]!}
-                      unoptimized
                     />
                   </motion.div>
                 </AnimatePresence>

@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/table"
 import { requireStaff } from "@/lib/auth"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { formatTitleCase } from "@/lib/title-case"
 
 const pageSize = 10
 const activityStatusSchema = z.enum(["draft", "published"])
@@ -62,6 +63,7 @@ export default async function AdminActivitiesPage({
   const [
     { data: products, error: productsError },
     { data: activities, count, error },
+    { count: pinnedActivitiesCount, error: pinnedCountError },
   ] = await Promise.all([
     supabase
       .from("products")
@@ -69,6 +71,10 @@ export default async function AdminActivitiesPage({
       .is("deleted_at", null)
       .order("name"),
     query,
+    supabase
+      .from("activities")
+      .select("id", { count: "exact", head: true })
+      .eq("is_pinned", true),
   ])
 
   if (productsError) {
@@ -79,6 +85,12 @@ export default async function AdminActivitiesPage({
     console.error("Failed to load admin activities", error)
     throw new Error("Daftar kegiatan tidak dapat dimuat.")
   }
+  if (pinnedCountError) {
+    console.error("Failed to count pinned activities", pinnedCountError)
+    throw new Error("Status pin kegiatan tidak dapat dimuat.")
+  }
+
+  const pinnedCount = pinnedActivitiesCount ?? 0
 
   const { data: activityProducts, error: activityProductsError } =
     activities.length
@@ -130,7 +142,12 @@ export default async function AdminActivitiesPage({
             Kelola kegiatan, produk terkait, dokumentasi foto, dan publikasi.
           </p>
         </div>
-        <ActivityCreateDialog products={products} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={pinnedCount >= 2 ? "default" : "secondary"}>
+            Pin Beranda: {pinnedCount}/2
+          </Badge>
+          <ActivityCreateDialog products={products} />
+        </div>
       </header>
 
       <form
@@ -181,7 +198,7 @@ export default async function AdminActivitiesPage({
                   <TableRow key={activity.id}>
                     <TableCell className="max-w-72 font-medium whitespace-normal">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span>{activity.title}</span>
+                        <span>{formatTitleCase(activity.title)}</span>
                         {activity.is_pinned ? (
                           <Badge variant="default">Pin Beranda</Badge>
                         ) : null}
@@ -229,10 +246,11 @@ export default async function AdminActivitiesPage({
                       {activity.slug}
                     </TableCell>
                     <TableCell>
-                      <div className="flex justify-end gap-2">
+                      <div className="flex items-center justify-end gap-2">
                         <ToggleActivityPinButton
                           activityId={activity.id}
                           isPinned={Boolean(activity.is_pinned)}
+                          pinnedCount={pinnedCount}
                         />
                         <Button
                           nativeButton={false}

@@ -14,13 +14,32 @@ import { ProductCard } from "./_components/product-card"
 
 export const revalidate = 60
 
-export async function generateMetadata(): Promise<Metadata> {
-  const profile = await getCompanyProfile()
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; page?: string }>
+}): Promise<Metadata> {
+  const [params, profile] = await Promise.all([
+    searchParams,
+    getCompanyProfile(),
+  ])
   const name = profile.name || "CompCTHI"
+  const search = (params.q ?? "").trim()
+  const page = Number.parseInt(params.page ?? "1", 10)
+  const hasFilters = Boolean(search) || (Number.isSafeInteger(page) && page > 1)
+  const description = `Jelajahi produk pilihan dari ${name}.`
+
   return {
     title: `Produk | ${name}`,
-    description: `Jelajahi produk dari ${name}.`,
+    description,
     alternates: { canonical: "/produk" },
+    openGraph: {
+      title: `Produk | ${name}`,
+      description,
+      url: "/produk",
+      ...(profile.logo_url ? { images: [profile.logo_url] } : {}),
+    },
+    ...(hasFilters ? { robots: { index: false, follow: true } } : {}),
   }
 }
 
@@ -70,7 +89,7 @@ export default async function ProductsPage({
           </div>
         }
         backHref="/#produk"
-        description={`Temukan rangkaian produk pilihan dari ${name} untuk mendukung kesehatan tanah, tanaman, dan hasil panen yang lebih optimal.`}
+        description={`Temukan rangkaian produk pilihan dari ${name} untuk mendukung kesehatan tanah, tanaman, dan hasil panen yang lebih optimal. Produk ramah lingkungan tidak meninggalkan residu dan terbukti aman untuk pertanian berkelanjutan.`}
         eyebrow="Pilihan CTHI"
         title="Produk untuk pertanian"
       />

@@ -14,6 +14,7 @@ import {
 } from "@/lib/media"
 import { getUniqueSlug, SlugError, slugify, slugSchema } from "@/lib/slug"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
+import { formatTitleCase } from "@/lib/title-case"
 
 export type ArticleActionState = {
   message?: string
@@ -266,7 +267,7 @@ export async function saveArticle(
       ? (currentArticle?.published_at ?? new Date().toISOString())
       : (currentArticle?.published_at ?? null)
   const articlePayload = {
-    title: parsed.data.title,
+    title: formatTitleCase(parsed.data.title),
     slug,
     excerpt: parsed.data.excerpt || null,
     content,
@@ -382,7 +383,7 @@ export async function softDeleteArticle(
 
   const { error } = await supabase
     .from("articles")
-    .update({ deleted_at: new Date().toISOString() })
+    .update({ deleted_at: new Date().toISOString(), is_pinned: false })
     .eq("id", id.data)
 
   if (error) {
