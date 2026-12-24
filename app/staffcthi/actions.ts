@@ -4,6 +4,7 @@ import { z } from "zod"
 import { redirect } from "next/navigation"
 
 import { getActiveStaff } from "@/lib/auth"
+import { getRequestSiteUrl } from "@/lib/site-server"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 export type AuthActionState = {
@@ -91,9 +92,11 @@ export async function requestPasswordReset(
     return { message: "Masukkan alamat email yang valid." }
   }
 
-  const siteUrl = z.string().url().safeParse(process.env.NEXT_PUBLIC_SITE_URL)
-  if (!siteUrl.success) {
-    console.error("NEXT_PUBLIC_SITE_URL is missing or invalid")
+  const siteUrl = await getRequestSiteUrl()
+  if (!siteUrl) {
+    console.error(
+      "Application site URL is missing or invalid for password reset"
+    )
     return { message: "Layanan reset kata sandi belum dikonfigurasi." }
   }
 
@@ -101,7 +104,7 @@ export async function requestPasswordReset(
   const { error } = await supabase.auth.resetPasswordForEmail(
     parsed.data.email,
     {
-      redirectTo: new URL("/staffcthi/auth/callback", siteUrl.data).toString(),
+      redirectTo: new URL("/staffcthi/auth/callback", siteUrl).toString(),
     }
   )
 

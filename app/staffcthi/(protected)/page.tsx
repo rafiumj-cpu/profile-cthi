@@ -157,13 +157,15 @@ export default async function AdminDashboardPage() {
           >
             Kelola harga bawang
           </Button>
-          <Button
-            nativeButton={false}
-            render={<Link href="/staffcthi/profil-company" />}
-            variant="outline"
-          >
-            Edit profil perusahaan
-          </Button>
+          {staff.role === "super_admin" ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/staffcthi/profil-company" />}
+              variant="outline"
+            >
+              Edit profil perusahaan
+            </Button>
+          ) : null}
         </div>
       </section>
     </section>

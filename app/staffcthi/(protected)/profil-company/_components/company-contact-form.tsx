@@ -53,7 +53,7 @@ export function CompanyContactForm({ profile }: { profile: CompanyProfile }) {
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor="whatsapp">WhatsApp</FieldLabel>
+            <FieldLabel htmlFor="whatsapp">WhatsApp Perusahaan</FieldLabel>
             <Input
               autoComplete="tel"
               defaultValue={profile.whatsapp ?? ""}
@@ -61,6 +61,10 @@ export function CompanyContactForm({ profile }: { profile: CompanyProfile }) {
               name="whatsapp"
               type="tel"
             />
+            <p className="text-xs text-muted-foreground">
+              Nomor resmi tim/admin perusahaan (terpisah dari WhatsApp Founder
+              di menu Profil Founder).
+            </p>
           </Field>
           <TextAreaField
             defaultValue={profile.address}

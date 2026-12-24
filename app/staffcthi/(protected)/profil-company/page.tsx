@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation"
 
-export default function CompanyProfileIndexPage() {
+import { requireStaff } from "@/lib/auth"
+
+export default async function CompanyProfileIndexPage() {
+  await requireStaff("super_admin")
   redirect("/staffcthi/profil-company/identitas")
 }

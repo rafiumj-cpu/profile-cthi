@@ -10,6 +10,7 @@ import {
   saveArticle,
   type ArticleActionState,
 } from "@/app/staffcthi/(protected)/artikel/actions"
+import { ArticleCategoryField } from "./article-category-field"
 import {
   ArticleEditor,
   type ArticleEditorContent,
@@ -229,28 +230,11 @@ export function ArticleForm({
                 value={isPinned ? "true" : "false"}
               />
             </div>
-            <Field>
-              <FieldLabel htmlFor="categoryId">Kategori</FieldLabel>
-              <Select
-                onValueChange={(value) =>
-                  setCategoryId(value === "none" ? "" : (value ?? ""))
-                }
-                value={categoryId || "none"}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Pilih kategori" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Tanpa kategori</SelectItem>
-                  {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.id}>
-                      {category.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <input name="categoryId" type="hidden" value={categoryId} />
-            </Field>
+            <ArticleCategoryField
+              initialCategories={categories}
+              onChange={setCategoryId}
+              value={categoryId}
+            />
             <Field>
               <FieldLabel htmlFor="cover">Gambar cover</FieldLabel>
               <Input

@@ -21,6 +21,7 @@ import { parseProductImages } from "@/lib/product-images"
 import { getYouTubeVideoId } from "@/lib/product-testimonials"
 import { parseProductVariants } from "@/lib/product-variants"
 import { getPublicProductBySlug } from "@/lib/products"
+import { buildProductJsonLd } from "@/lib/seo"
 import { getSiteUrl } from "@/lib/site"
 import { formatTitleCase } from "@/lib/title-case"
 
@@ -77,50 +78,13 @@ export default async function ProductDetailPage({
 
   const baseWhatsAppUrl = getWhatsAppBaseUrl(profile.whatsapp)
   const variants = parseProductVariants(product.variants)
-  const images = parseProductImages(product.image_url)
   const name = profile.name || "CompCTHI"
   const siteUrl = getSiteUrl()
-  const productUrl = new URL(
-    `/produk/${encodeURIComponent(product.slug)}`,
-    siteUrl
-  ).toString()
-  const availability = product.is_preorder
-    ? "https://schema.org/PreOrder"
-    : "https://schema.org/InStock"
-  const variantPrices = variants.map((variant) => variant.price)
-  const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description:
-      product.summary ||
-      product.description?.replace(/\s+/g, " ").slice(0, 200) ||
-      `Informasi dan harga ${product.name} dari ${name}.`,
-    ...(images.length > 0 ? { image: images } : {}),
-    url: productUrl,
-    brand: {
-      "@type": "Organization",
-      name,
-    },
-    offers:
-      variants.length > 0
-        ? {
-            "@type": "AggregateOffer",
-            priceCurrency: "IDR",
-            lowPrice: Math.min(...variantPrices),
-            highPrice: Math.max(...variantPrices),
-            offerCount: variants.length,
-            availability,
-            url: productUrl,
-          }
-        : {
-            "@type": "Offer",
-            priceCurrency: "IDR",
-            price: product.price,
-            availability,
-            url: productUrl,
-          },
-  }
+  const productJsonLd = buildProductJsonLd({
+    product,
+    companyName: name,
+    siteUrl,
+  })
   const articles = (product.article_products ?? [])
     .map(({ articles: article }) => article)
     .filter((article) => article !== null)

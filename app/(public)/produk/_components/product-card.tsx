@@ -35,10 +35,13 @@ export function formatProductPrice(price: number) {
 export function ProductCard({
   product,
   compact = false,
+  headingLevel = "h2",
 }: {
   product: ProductCardValue
   compact?: boolean
+  headingLevel?: "h2" | "h3"
 }) {
+  const HeadingTag = headingLevel
   const images = parseProductImages(product.image_url)
   const primaryImage = images[0] ?? null
   const variants = parseProductVariants(product.variants)
@@ -153,7 +156,7 @@ export function ProductCard({
           </div>
 
           <Link className={compact ? "w-full" : "order-1"} href={detailHref}>
-            <h2
+            <HeadingTag
               className={`leading-snug font-semibold tracking-tight text-text transition-colors group-hover:text-primary ${
                 compact
                   ? "line-clamp-2 text-sm sm:text-base lg:text-lg"
@@ -161,7 +164,7 @@ export function ProductCard({
               }`}
             >
               {product.name}
-            </h2>
+            </HeadingTag>
           </Link>
 
           {product.summary ? (

@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { requireStaff } from "@/lib/auth"
+import { listContactMessagesForStaff } from "@/lib/contact-messages"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
 const pageSize = 20
@@ -24,6 +25,31 @@ function pageHref(page: number, q: string, status: string) {
   if (page > 1) params.set("page", String(page))
   const query = params.toString()
   return `/staffcthi/pesan${query ? `?${query}` : ""}`
+}
+
+function getDeliveryBadges(message: {
+  email_notification_status?: string | null
+  whatsapp_notification_status?: string | null
+}) {
+  const badges: Array<{
+    key: string
+    label: string
+    variant: "secondary" | "destructive" | "outline"
+  }> = []
+
+  if (message.email_notification_status === "sent") {
+    badges.push({ key: "email", label: "Email terkirim", variant: "outline" })
+  } else if (message.email_notification_status === "failed") {
+    badges.push({ key: "email", label: "Email gagal", variant: "destructive" })
+  }
+
+  if (message.whatsapp_notification_status === "sent") {
+    badges.push({ key: "wa", label: "WA terkirim", variant: "outline" })
+  } else if (message.whatsapp_notification_status === "failed") {
+    badges.push({ key: "wa", label: "WA gagal", variant: "destructive" })
+  }
+
+  return badges
 }
 
 export default async function ContactMessagesPage({
@@ -44,32 +70,22 @@ export default async function ContactMessagesPage({
     Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
   const supabase = await createSupabaseServerClient()
 
-  let query = supabase
-    .from("contact_messages")
-    .select("id,name,email,subject,message,created_at,read_at", {
-      count: "exact",
-    })
-    .order("created_at", { ascending: false })
-    .range((page - 1) * pageSize, page * pageSize - 1)
-
-  if (q) {
-    query = query.or(
-      `name.ilike.%${q}%,email.ilike.%${q}%,subject.ilike.%${q}%`
-    )
-  }
-  if (status === "unread") query = query.is("read_at", null)
-  if (status === "read") query = query.not("read_at", "is", null)
-
-  const [{ data: messages, count, error }, unreadResult] = await Promise.all([
-    query,
+  const [messagesResult, unreadResult] = await Promise.all([
+    listContactMessagesForStaff({
+      supabase,
+      q,
+      status,
+      page,
+      pageSize,
+    }),
     supabase
       .from("contact_messages")
       .select("id", { count: "exact", head: true })
       .is("read_at", null),
   ])
 
-  if (error) {
-    console.error("Failed to load contact messages", error)
+  if (messagesResult.error) {
+    console.error("Failed to load contact messages", messagesResult.error)
     throw new Error("Inbox pesan tidak dapat dimuat.")
   }
   if (unreadResult.error) {
@@ -77,7 +93,8 @@ export default async function ContactMessagesPage({
     throw new Error("Jumlah pesan belum dibaca tidak dapat dimuat.")
   }
 
-  const total = count ?? 0
+  const messages = messagesResult.data
+  const total = messagesResult.count
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
 
   return (
@@ -124,54 +141,104 @@ export default async function ContactMessagesPage({
               <TableHead>Subjek dan pesan</TableHead>
               <TableHead>Diterima</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {messages.length ? (
-              messages.map((message) => (
-                <TableRow key={message.id}>
-                  <TableCell className="max-w-56 whitespace-normal">
-                    <Link
-                      className="font-medium hover:underline"
-                      href={`/staffcthi/pesan/${message.id}`}
-                    >
-                      {message.name}
-                    </Link>
-                    <p className="break-all text-xs text-muted-foreground">
-                      {message.email}
-                    </p>
-                  </TableCell>
-                  <TableCell className="max-w-lg whitespace-normal">
-                    <Link
-                      className="font-medium hover:underline"
-                      href={`/staffcthi/pesan/${message.id}`}
-                    >
-                      {message.subject}
-                    </Link>
-                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                      {message.message}
-                    </p>
-                  </TableCell>
-                  <TableCell>
-                    {new Date(message.created_at).toLocaleString("id-ID", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={message.read_at ? "secondary" : "default"}
-                    >
-                      {message.read_at ? "Sudah dibaca" : "Baru"}
-                    </Badge>
-                  </TableCell>
-                </TableRow>
-              ))
+              messages.map((message) => {
+                const detailHref = `/staffcthi/pesan/${message.id}`
+                const deliveryBadges = getDeliveryBadges(message)
+                const isUnread = !message.read_at
+                return (
+                  <TableRow
+                    className={isUnread ? "bg-primary/4" : undefined}
+                    key={message.id}
+                  >
+                    <TableCell className="max-w-56 whitespace-normal">
+                      <Link className="group block" href={detailHref}>
+                        <span className="inline-flex items-center gap-2 font-medium group-hover:underline">
+                          {isUnread ? (
+                            <span
+                              aria-hidden="true"
+                              className="size-2 shrink-0 rounded-full bg-primary"
+                            />
+                          ) : null}
+                          <span className={isUnread ? "font-semibold" : undefined}>
+                            {message.name}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block break-all text-xs text-muted-foreground">
+                          {message.email}
+                        </span>
+                      </Link>
+                    </TableCell>
+                    <TableCell className="max-w-lg whitespace-normal">
+                      <Link className="group block" href={detailHref}>
+                        <span
+                          className={
+                            isUnread
+                              ? "font-semibold group-hover:underline"
+                              : "font-medium group-hover:underline"
+                          }
+                        >
+                          {message.subject}
+                        </span>
+                        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                          {message.message}
+                        </p>
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        className="block text-muted-foreground hover:text-foreground hover:underline"
+                        href={detailHref}
+                      >
+                        {new Date(message.created_at).toLocaleString("id-ID", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                          timeZone: "Asia/Jakarta",
+                        })}{" "}
+                        WIB
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1.5">
+                        <Badge
+                          className={
+                            isUnread
+                              ? undefined
+                              : "border border-primary/20 bg-primary-soft text-primary-soft-foreground"
+                          }
+                          variant={isUnread ? "default" : "secondary"}
+                        >
+                          {isUnread ? "Baru" : "Sudah dibaca"}
+                        </Badge>
+                        {deliveryBadges.map((badge) => (
+                          <Badge key={badge.key} variant={badge.variant}>
+                            {badge.label}
+                          </Badge>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        nativeButton={false}
+                        render={<Link href={detailHref} />}
+                        size="sm"
+                        variant={isUnread ? "default" : "outline"}
+                      >
+                        Buka
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })
             ) : (
               <TableRow>
                 <TableCell
                   className="py-10 text-center text-muted-foreground"
-                  colSpan={4}
+                  colSpan={5}
                 >
                   Belum ada pesan yang sesuai.
                 </TableCell>

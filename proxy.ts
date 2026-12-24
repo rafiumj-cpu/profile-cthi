@@ -115,11 +115,13 @@ export async function proxy(request: NextRequest) {
     return redirectResponse
   }
 
-  if (
-    (pathname === "/staffcthi/pengguna" ||
-      pathname.startsWith("/staffcthi/pengguna/")) &&
-    profile.role !== "super_admin"
-  ) {
+  const isSuperAdminOnlyPath =
+    pathname === "/staffcthi/pengguna" ||
+    pathname.startsWith("/staffcthi/pengguna/") ||
+    pathname === "/staffcthi/profil-company" ||
+    pathname.startsWith("/staffcthi/profil-company/")
+
+  if (isSuperAdminOnlyPath && profile.role !== "super_admin") {
     return NextResponse.redirect(new URL("/staffcthi/forbidden", request.url))
   }
 

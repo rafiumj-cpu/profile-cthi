@@ -2,6 +2,7 @@ import Image from "next/image"
 import type { Metadata } from "next"
 import { BookOpen, Eye, History, Leaf, Sprout, Target } from "lucide-react"
 
+import { JsonLd } from "@/components/json-ld"
 import {
   MotionFadeIn,
   MotionStagger,
@@ -11,6 +12,8 @@ import { PublicPageHero } from "@/components/public-page-hero"
 import { Card, CardContent, CardTitle } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { getCompanyProfile, getTeamMembers } from "@/lib/company"
+import { buildOrganizationJsonLd } from "@/lib/seo"
+import { getSiteUrl } from "@/lib/site"
 
 export const revalidate = 60
 
@@ -42,6 +45,8 @@ export default async function AboutPage() {
     getTeamMembers(),
   ])
   const name = profile.name || "CompCTHI"
+  const siteUrl = getSiteUrl()
+  const organizationJsonLd = buildOrganizationJsonLd({ profile, siteUrl })
   const hasFounder = Boolean(
     profile.founder_name ||
     profile.founder_position ||
@@ -51,6 +56,7 @@ export default async function AboutPage() {
 
   return (
     <main className="w-full min-w-0 flex-1">
+      <JsonLd data={organizationJsonLd} />
       <PublicPageHero
         aside={
           profile.logo_url ? (

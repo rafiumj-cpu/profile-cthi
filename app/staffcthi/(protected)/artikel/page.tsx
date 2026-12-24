@@ -171,6 +171,15 @@ export default async function AdminArticlesPage({
             </Button>
           ) : null}
           {!isTrash ? (
+            <Button
+              nativeButton={false}
+              render={<Link href="/staffcthi/kategori" />}
+              variant="outline"
+            >
+              Kelola Kategori
+            </Button>
+          ) : null}
+          {!isTrash ? (
             <ArticleCreateDialog
               categories={categories}
               products={products}

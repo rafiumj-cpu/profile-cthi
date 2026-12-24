@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { requireStaff } from "@/lib/auth"
+import { getRequestSiteUrl } from "@/lib/site-server"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
 
 export type UserActionState = {
@@ -13,9 +14,39 @@ export type UserActionState = {
 
 const inviteSchema = z.object({
   fullName: z.string().trim().min(2),
-  email: z.email(),
+  email: z.string().trim().pipe(z.email()),
   role: z.enum(["editor", "super_admin"]),
 })
+
+function getInviteErrorMessage(
+  error: { code?: string; message?: string; status?: number } | null
+) {
+  const code = error?.code?.toLowerCase() ?? ""
+  const message = error?.message?.toLowerCase() ?? ""
+
+  if (
+    code === "email_exists" ||
+    code === "user_already_exists" ||
+    message.includes("already registered") ||
+    message.includes("already been registered")
+  ) {
+    return "Email ini sudah terdaftar. Kelola aksesnya pada daftar pengguna di bawah."
+  }
+
+  if (
+    error?.status === 429 ||
+    code === "over_email_send_rate_limit" ||
+    message.includes("rate limit")
+  ) {
+    return "Batas pengiriman email tercapai. Tunggu beberapa saat sebelum mengirim undangan lagi."
+  }
+
+  if (message.includes("redirect") && message.includes("not allowed")) {
+    return "URL callback undangan belum diizinkan pada pengaturan Supabase Auth."
+  }
+
+  return "Undangan tidak dapat dikirim. Periksa email dan coba lagi."
+}
 
 const roleSchema = z.object({
   userId: z.uuid(),
@@ -62,9 +93,11 @@ export async function inviteUser(
     return { message: "Periksa kembali nama, email, dan role pengguna." }
   }
 
-  const siteUrl = z.string().url().safeParse(process.env.NEXT_PUBLIC_SITE_URL)
-  if (!siteUrl.success) {
-    console.error("NEXT_PUBLIC_SITE_URL is missing or invalid")
+  const siteUrl = await getRequestSiteUrl()
+  if (!siteUrl) {
+    console.error(
+      "Application site URL is missing or invalid for user invitation"
+    )
     return { message: "URL aplikasi belum dikonfigurasi untuk undangan." }
   }
 
@@ -73,7 +106,7 @@ export async function inviteUser(
     parsed.data.email,
     {
       data: { full_name: parsed.data.fullName },
-      redirectTo: new URL("/staffcthi/auth/callback", siteUrl.data).toString(),
+      redirectTo: new URL("/staffcthi/auth/callback", siteUrl).toString(),
     }
   )
 
@@ -81,19 +114,18 @@ export async function inviteUser(
     if (error) {
       console.error("Failed to invite admin user", error)
     }
-    return {
-      message: "Undangan tidak dapat dikirim. Periksa email dan coba lagi.",
-    }
+    return { message: getInviteErrorMessage(error) }
   }
 
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .update({
+  const { error: profileError } = await supabase.from("profiles").upsert(
+    {
+      id: data.user.id,
       full_name: parsed.data.fullName,
       role: parsed.data.role,
       is_active: true,
-    })
-    .eq("id", data.user.id)
+    },
+    { onConflict: "id" }
+  )
 
   if (profileError) {
     console.error("User invited but profile role update failed", profileError)

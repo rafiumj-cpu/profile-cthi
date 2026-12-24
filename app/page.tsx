@@ -13,6 +13,14 @@ import { getPublicArticles } from "@/lib/articles"
 import { getCompanyProfile } from "@/lib/company"
 import { getPublicOnionPriceBoard } from "@/lib/onion-prices"
 import { getPublicProducts } from "@/lib/products"
+import {
+  buildArticleJsonLd,
+  buildHomeMetaDescription,
+  buildItemListJsonLd,
+  buildOrganizationJsonLd,
+  buildProductJsonLd,
+  buildWebSiteJsonLd,
+} from "@/lib/seo"
 import { getSiteUrl } from "@/lib/site"
 
 import { AboutHighlight } from "./_components/about-highlight"
@@ -33,10 +41,7 @@ export const revalidate = 60
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getCompanyProfile()
   const name = profile.name || "CompCTHI"
-  const description =
-    profile.tagline ||
-    profile.about?.replace(/\s+/g, " ").slice(0, 160) ||
-    `Profil resmi ${name}, katalog produk, artikel, dan dokumentasi kegiatan.`
+  const description = buildHomeMetaDescription(profile)
 
   return {
     title: name,
@@ -118,34 +123,44 @@ export default async function HomePage() {
   const name = profile.name || "CompCTHI"
   const siteUrl = getSiteUrl()
 
-  const organization = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "@id": new URL("/#organization", siteUrl).toString(),
-    name,
-    url: siteUrl.toString(),
-    ...(profile.tagline || profile.about
-      ? { description: profile.tagline || profile.about }
-      : {}),
-    ...(profile.logo_url ? { logo: profile.logo_url } : {}),
-    ...(profile.email ? { email: profile.email } : {}),
-    ...(profile.phone ? { telephone: profile.phone } : {}),
-    ...(profile.address
-      ? {
-          address: {
-            "@type": "PostalAddress",
-            streetAddress: profile.address,
-          },
-        }
-      : {}),
-    ...(Object.values(profile.social_links).length
-      ? { sameAs: Object.values(profile.social_links) }
-      : {}),
-  }
+  const organizationJsonLd = buildOrganizationJsonLd({ profile, siteUrl })
+  const websiteJsonLd = buildWebSiteJsonLd({ profile, siteUrl })
+  const productsJsonLd = productResult.data.length
+    ? buildItemListJsonLd({
+        name: `Produk Pilihan ${name}`,
+        url: new URL("/produk", siteUrl).toString(),
+        items: productResult.data.map((product) =>
+          buildProductJsonLd({
+            product,
+            companyName: name,
+            siteUrl,
+            includeContext: false,
+          })
+        ),
+      })
+    : null
+  const articlesJsonLd = articleResult.articles.length
+    ? buildItemListJsonLd({
+        name: `Artikel Terbaru ${name}`,
+        url: new URL("/artikel", siteUrl).toString(),
+        items: articleResult.articles.slice(0, 4).map((article) =>
+          buildArticleJsonLd({
+            article,
+            companyName: name,
+            logoUrl: profile.logo_url,
+            siteUrl,
+            includeContext: false,
+          })
+        ),
+      })
+    : null
 
   return (
     <div className="overflow-x-clip bg-bg font-outfit text-base leading-relaxed text-text antialiased">
-      <JsonLd data={organization} />
+      <JsonLd data={organizationJsonLd} />
+      <JsonLd data={websiteJsonLd} />
+      {productsJsonLd ? <JsonLd data={productsJsonLd} /> : null}
+      {articlesJsonLd ? <JsonLd data={articlesJsonLd} /> : null}
 
       <HomepageHeader companyName={name} logoUrl={profile.logo_url} />
 
@@ -184,7 +199,7 @@ export default async function HomePage() {
                       className={index >= 2 ? "hidden lg:block" : undefined}
                       key={product.id}
                     >
-                      <ProductCard compact product={product} />
+                      <ProductCard compact headingLevel="h3" product={product} />
                     </MotionStaggerItem>
                   ))}
                 </MotionStagger>

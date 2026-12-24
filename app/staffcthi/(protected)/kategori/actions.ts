@@ -10,6 +10,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server"
 export type TaxonomyActionState = {
   message?: string
   success?: boolean
+  savedItem?: { id: string; name: string }
+  deletedId?: string
 }
 
 const taxonomyTypeSchema = z.enum(["categories", "tags"])
@@ -64,7 +66,13 @@ export async function saveTaxonomy(
         .from(table)
         .update({ name: name.data, slug })
         .eq("id", recordId)
-    : await supabase.from(table).insert({ name: name.data, slug })
+        .select("id, name")
+        .single()
+    : await supabase
+        .from(table)
+        .insert({ name: name.data, slug })
+        .select("id, name")
+        .single()
 
   if (mutation.error) {
     console.error(`Failed to save ${table} record`, mutation.error)
@@ -75,7 +83,11 @@ export async function saveTaxonomy(
   }
 
   invalidateTaxonomy()
-  return { message: "Data berhasil disimpan.", success: true }
+  return {
+    message: "Data berhasil disimpan.",
+    success: true,
+    savedItem: mutation.data,
+  }
 }
 
 export async function deleteTaxonomy(
@@ -100,5 +112,9 @@ export async function deleteTaxonomy(
   }
 
   invalidateTaxonomy()
-  return { message: "Data berhasil dihapus.", success: true }
+  return {
+    message: "Data berhasil dihapus.",
+    success: true,
+    deletedId: id.data,
+  }
 }

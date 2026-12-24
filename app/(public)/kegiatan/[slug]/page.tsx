@@ -13,6 +13,7 @@ import {
 import { JsonLd } from "@/components/json-ld"
 import { getPublicActivityBySlug } from "@/lib/activities"
 import { getCompanyProfile } from "@/lib/company"
+import { getOrganizationId } from "@/lib/seo"
 import { getSiteUrl } from "@/lib/site"
 
 import { RelatedProductsSection } from "../../_components/related-products-section"
@@ -90,6 +91,7 @@ export default async function ActivityDetailPage({
       : {}),
     organizer: {
       "@type": "Organization",
+      "@id": getOrganizationId(siteUrl),
       name,
     },
     url: activityUrl,

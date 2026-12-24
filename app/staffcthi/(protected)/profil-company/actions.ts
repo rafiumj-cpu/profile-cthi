@@ -69,10 +69,27 @@ const profileSectionSchema = z.object({
   history: optionalText,
 })
 
+const optionalFounderWhatsapp = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") return null
+    const trimmed = value.trim()
+    return trimmed === "" ? null : trimmed
+  },
+  z
+    .string()
+    .trim()
+    .regex(
+      /^\+?[0-9(][0-9\s().-]{5,24}$/,
+      "Format WhatsApp Founder tidak valid. Gunakan angka seperti 081234567890 atau +6281234567890."
+    )
+    .nullable()
+)
+
 const founderSchema = z.object({
   founder_name: optionalPersonName,
   founder_position: optionalPersonName,
   founder_bio: optionalBiography,
+  founder_whatsapp: optionalFounderWhatsapp,
 })
 
 const contactSchema = z.object({
@@ -257,7 +274,7 @@ export async function saveCompanyIdentity(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   const parsed = identitySchema.safeParse({
     name: formData.get("name"),
@@ -334,7 +351,7 @@ export async function saveCompanyProfileSection(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   const parsed = profileSectionSchema.safeParse({
     vision: formData.get("vision"),
@@ -375,12 +392,13 @@ export async function saveCompanyFounder(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   const parsed = founderSchema.safeParse({
     founder_name: formData.get("founder_name"),
     founder_position: formData.get("founder_position"),
     founder_bio: formData.get("founder_bio"),
+    founder_whatsapp: formData.get("founder_whatsapp"),
   })
 
   if (!parsed.success) {
@@ -418,16 +436,62 @@ export async function saveCompanyFounder(
     return { message: "Data founder saat ini tidak dapat dibaca." }
   }
 
-  const { error } = await supabase
+  const baseFounderUpdate = {
+    founder_name: parsed.data.founder_name,
+    founder_position: parsed.data.founder_position,
+    founder_bio: parsed.data.founder_bio,
+    founder_photo_url:
+      newFounderPhoto?.publicUrl ?? oldProfile.founder_photo_url,
+  }
+
+  let missingFounderWhatsappColumn = false
+  let savedFounderWhatsapp: string | null = null
+  const primaryUpdate = await supabase
     .from("company_profile")
     .update({
-      founder_name: parsed.data.founder_name,
-      founder_position: parsed.data.founder_position,
-      founder_bio: parsed.data.founder_bio,
-      founder_photo_url:
-        newFounderPhoto?.publicUrl ?? oldProfile.founder_photo_url,
+      ...baseFounderUpdate,
+      founder_whatsapp: parsed.data.founder_whatsapp,
     })
     .eq("id", 1)
+    .select("founder_whatsapp")
+    .single()
+
+  let error = primaryUpdate.error
+
+  if (
+    error &&
+    (error.code === "42703" || error.code === "PGRST204") &&
+    (error.message?.toLowerCase().includes("founder_whatsapp") ?? false)
+  ) {
+    missingFounderWhatsappColumn = true
+    if (parsed.data.founder_whatsapp !== null) {
+      await removeNewImageAfterFailure(newFounderPhoto)
+      return {
+        message:
+          "Kolom WhatsApp Founder belum tersedia di database. Jalankan migrasi 20261221132500_add_founder_whatsapp.sql di Supabase terlebih dahulu.",
+      }
+    }
+    const fallbackResult = await supabase
+      .from("company_profile")
+      .update(baseFounderUpdate)
+      .eq("id", 1)
+    error = fallbackResult.error
+  } else if (!error && primaryUpdate.data) {
+    savedFounderWhatsapp =
+      typeof primaryUpdate.data.founder_whatsapp === "string"
+        ? primaryUpdate.data.founder_whatsapp
+        : null
+    if (savedFounderWhatsapp !== parsed.data.founder_whatsapp) {
+      console.error("Saved founder_whatsapp does not match submitted value", {
+        expected: parsed.data.founder_whatsapp,
+        actual: savedFounderWhatsapp,
+      })
+      return {
+        message:
+          "Penyimpanan WhatsApp Founder belum terkonfirmasi di database. Muat ulang halaman lalu coba kembali.",
+      }
+    }
+  }
 
   if (error) {
     console.error("Failed to save founder profile", error)
@@ -453,14 +517,27 @@ export async function saveCompanyFounder(
     }
   }
 
-  return { success: true, message: "Profil founder berhasil disimpan." }
+  if (missingFounderWhatsappColumn) {
+    return {
+      success: true,
+      message:
+        "Profil founder berhasil disimpan. Untuk menyimpan nomor WhatsApp Founder, jalankan migrasi database terbaru terlebih dahulu.",
+    }
+  }
+
+  return {
+    success: true,
+    message: savedFounderWhatsapp
+      ? `Profil founder & WhatsApp Founder (${savedFounderWhatsapp}) berhasil disimpan.`
+      : "Profil founder berhasil disimpan. WhatsApp Founder saat ini kosong.",
+  }
 }
 
 export async function saveCompanyContact(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   const parsed = contactSchema.safeParse({
     address: formData.get("address"),
@@ -543,7 +620,7 @@ export async function saveCompanyContact(
 export async function uploadCompanyAboutPhoto(
   formData: FormData
 ): Promise<CompanyGalleryActionResult> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   let file: File | null
   try {
@@ -604,7 +681,7 @@ export async function uploadCompanyAboutPhoto(
 export async function removeCompanyAboutPhoto(
   formData: FormData
 ): Promise<CompanyGalleryActionResult> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   const url = formData.get("url")
   if (typeof url !== "string") {
@@ -653,7 +730,7 @@ export async function removeCompanyAboutPhoto(
 export async function reorderCompanyAboutPhotos(
   formData: FormData
 ): Promise<CompanyGalleryActionResult> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   const galleryValue = formData.get("gallery")
   if (typeof galleryValue !== "string") {
@@ -701,7 +778,7 @@ export async function addTeamMember(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
-  await requireStaff()
+  await requireStaff("super_admin")
   const parsed = teamMemberSchema.safeParse({
     name: formData.get("name"),
     position: formData.get("position"),
@@ -750,7 +827,7 @@ export async function updateTeamMember(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
-  await requireStaff()
+  await requireStaff("super_admin")
 
   const id = teamMemberIdSchema.safeParse(formData.get("id"))
   const parsed = teamMemberSchema.safeParse({
@@ -829,7 +906,7 @@ export async function deleteTeamMember(
   _previousState: CompanyActionState,
   formData: FormData
 ): Promise<CompanyActionState> {
-  await requireStaff()
+  await requireStaff("super_admin")
   const id = teamMemberIdSchema.safeParse(formData.get("id"))
 
   if (!id.success) {

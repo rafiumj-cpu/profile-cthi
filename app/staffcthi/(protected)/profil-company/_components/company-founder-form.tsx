@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 import Image from "next/image"
 
 import {
@@ -10,15 +10,43 @@ import {
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import type { CompanyProfile } from "@/lib/company"
 
-import { FormStatusMessage, TextAreaField } from "./form-fields"
+import { FormStatusMessage } from "./form-fields"
 
-export function CompanyFounderForm({ profile }: { profile: CompanyProfile }) {
+function toWhatsAppPreviewUrl(phone: string | null) {
+  if (!phone) return null
+  let digits = phone.replace(/\D/g, "")
+  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`
+  else if (digits.startsWith("8")) digits = `62${digits}`
+  if (digits.length < 8 || digits.length > 15) return null
+  return `https://wa.me/${digits}`
+}
+
+export function CompanyFounderForm({
+  profile,
+  missingWhatsappColumn = false,
+}: {
+  profile: CompanyProfile
+  missingWhatsappColumn?: boolean
+}) {
+  const [founderName, setFounderName] = useState(profile.founder_name ?? "")
+  const [founderPosition, setFounderPosition] = useState(
+    profile.founder_position ?? ""
+  )
+  const [founderWhatsapp, setFounderWhatsapp] = useState(
+    profile.founder_whatsapp ?? ""
+  )
+  const [founderBio, setFounderBio] = useState(profile.founder_bio ?? "")
+
   const [state, formAction, pending] = useActionState<
     CompanyActionState,
     FormData
   >(saveCompanyFounder, {})
+
+  const savedWhatsapp = profile.founder_whatsapp?.trim() || null
+  const savedWhatsappUrl = toWhatsAppPreviewUrl(savedWhatsapp)
 
   return (
     <form action={formAction} className="space-y-6">
@@ -26,37 +54,108 @@ export function CompanyFounderForm({ profile }: { profile: CompanyProfile }) {
         <div>
           <h2 className="font-heading text-lg font-semibold">Profil Founder</h2>
           <p className="text-sm text-muted-foreground">
-            Informasi founder yang ditampilkan pada halaman Tentang.
+            Informasi founder yang ditampilkan pada halaman Tentang dan tautan
+            konsultasi langsung di halaman Kontak.
           </p>
         </div>
         <FieldGroup className="grid gap-4 md:grid-cols-2">
           <Field>
             <FieldLabel htmlFor="founder_name">Nama founder</FieldLabel>
             <Input
-              defaultValue={profile.founder_name ?? ""}
               id="founder_name"
               maxLength={160}
               name="founder_name"
+              onChange={(event) => setFounderName(event.target.value)}
+              value={founderName}
             />
           </Field>
           <Field>
             <FieldLabel htmlFor="founder_position">Jabatan</FieldLabel>
             <Input
-              defaultValue={profile.founder_position ?? ""}
               id="founder_position"
               maxLength={160}
               name="founder_position"
+              onChange={(event) => setFounderPosition(event.target.value)}
+              value={founderPosition}
             />
           </Field>
           <div className="md:col-span-2">
-            <TextAreaField
-              defaultValue={profile.founder_bio}
-              id="founder_bio"
-              label="Bio founder"
-              maxLength={5000}
-              name="founder_bio"
-              rows={6}
-            />
+            <Field>
+              <FieldLabel htmlFor="founder_whatsapp">
+                WhatsApp Founder / Formulator (opsional)
+              </FieldLabel>
+              <Input
+                autoComplete="tel"
+                id="founder_whatsapp"
+                name="founder_whatsapp"
+                onChange={(event) => setFounderWhatsapp(event.target.value)}
+                placeholder="08xxxxxxxxxx"
+                type="tel"
+                value={founderWhatsapp}
+              />
+              <p className="text-xs text-muted-foreground">
+                Nomor WhatsApp pribadi/langsung Founder untuk konsultasi di
+                halaman Kontak — terpisah dari WhatsApp Perusahaan di menu
+                Kontak.
+              </p>
+              {savedWhatsapp && savedWhatsappUrl ? (
+                <p className="text-xs text-primary">
+                  Tersimpan di database:{" "}
+                  <strong className="font-semibold tabular-nums">
+                    {savedWhatsapp}
+                  </strong>{" "}
+                  ·{" "}
+                  <a
+                    className="underline hover:opacity-80"
+                    href={savedWhatsappUrl}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    Tes tautan WhatsApp
+                  </a>
+                </p>
+              ) : !missingWhatsappColumn ? (
+                <p className="text-xs text-muted-foreground">
+                  Status database: belum ada nomor WhatsApp Founder yang
+                  tersimpan.
+                </p>
+              ) : null}
+              {missingWhatsappColumn ? (
+                <div
+                  className="mt-2 space-y-1.5 rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-foreground"
+                  role="alert"
+                >
+                  <p className="font-semibold text-warning">
+                    Kolom <code>founder_whatsapp</code> belum ada di database
+                    Supabase.
+                  </p>
+                  <p className="text-muted-foreground">
+                    Jalankan SQL berikut di Supabase Dashboard → SQL Editor agar
+                    nomor WhatsApp Founder dapat disimpan terpisah dari WhatsApp
+                    perusahaan:
+                  </p>
+                  <pre className="overflow-x-auto rounded-md border bg-background p-2 font-mono text-[11px]">
+{`alter table public.company_profile
+  add column if not exists founder_whatsapp text;
+
+notify pgrst, 'reload schema';`}
+                  </pre>
+                </div>
+              ) : null}
+            </Field>
+          </div>
+          <div className="md:col-span-2">
+            <Field>
+              <FieldLabel htmlFor="founder_bio">Bio founder</FieldLabel>
+              <Textarea
+                id="founder_bio"
+                maxLength={5000}
+                name="founder_bio"
+                onChange={(event) => setFounderBio(event.target.value)}
+                rows={6}
+                value={founderBio}
+              />
+            </Field>
           </div>
           <Field>
             <FieldLabel htmlFor="founder_photo">

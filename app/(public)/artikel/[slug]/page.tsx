@@ -12,6 +12,7 @@ import {
   getSafeArticleHtml,
 } from "@/lib/articles"
 import { getCompanyProfile } from "@/lib/company"
+import { buildArticleJsonLd } from "@/lib/seo"
 import { getSiteUrl } from "@/lib/site"
 
 import { RelatedProductsSection } from "../../_components/related-products-section"
@@ -80,30 +81,12 @@ export default async function ArticleDetailPage({
   const html = getSafeArticleHtml(article.content)
   const name = profile.name || "CompCTHI"
   const siteUrl = getSiteUrl()
-  const articleUrl = new URL(
-    `/artikel/${encodeURIComponent(article.slug)}`,
-    siteUrl
-  ).toString()
-  const articleJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    headline: article.title,
-    description:
-      article.meta_description ||
-      article.excerpt ||
-      `Baca artikel ${article.title} dari ${name}.`,
-    ...(article.cover_url ? { image: [article.cover_url] } : {}),
-    ...(article.published_at ? { datePublished: article.published_at } : {}),
-    dateModified: article.published_at || article.created_at,
-    mainEntityOfPage: articleUrl,
-    publisher: {
-      "@type": "Organization",
-      name,
-      ...(profile.logo_url
-        ? { logo: { "@type": "ImageObject", url: profile.logo_url } }
-        : {}),
-    },
-  }
+  const articleJsonLd = buildArticleJsonLd({
+    article,
+    companyName: name,
+    logoUrl: profile.logo_url,
+    siteUrl,
+  })
 
   return (
     <main className="w-full min-w-0 flex-1">

@@ -23,7 +23,12 @@ export function RelatedProductsSection({
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           {products.map((product) => (
-            <ProductCard compact key={product.id} product={product} />
+            <ProductCard
+              compact
+              headingLevel="h3"
+              key={product.id}
+              product={product}
+            />
           ))}
         </div>
       </div>

@@ -2,6 +2,7 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { ArrowLeft, ArrowRight, BookOpen, Search, X } from "lucide-react"
 
+import { JsonLd } from "@/components/json-ld"
 import {
   MotionStagger,
   MotionStaggerItem,
@@ -13,6 +14,12 @@ import {
   getPublicArticles,
 } from "@/lib/articles"
 import { getCompanyProfile } from "@/lib/company"
+import {
+  buildArticleJsonLd,
+  buildItemListJsonLd,
+  buildOrganizationJsonLd,
+} from "@/lib/seo"
+import { getSiteUrl } from "@/lib/site"
 
 import { ArticleCard } from "./_components/article-card"
 
@@ -98,9 +105,28 @@ export default async function ArticlesPage({
   const pageCount = Math.max(1, Math.ceil(result.total / 9))
   const filters = { q: search, category, tag }
   const hasFilters = Boolean(search || category || tag)
+  const siteUrl = getSiteUrl()
+  const organizationJsonLd = buildOrganizationJsonLd({ profile, siteUrl })
+  const articlesListJsonLd = result.articles.length
+    ? buildItemListJsonLd({
+        name: `Artikel ${name}`,
+        url: new URL("/artikel", siteUrl).toString(),
+        items: result.articles.map((article) =>
+          buildArticleJsonLd({
+            article,
+            companyName: name,
+            logoUrl: profile.logo_url,
+            siteUrl,
+            includeContext: false,
+          })
+        ),
+      })
+    : null
 
   return (
     <main className="w-full min-w-0 flex-1">
+      <JsonLd data={organizationJsonLd} />
+      {articlesListJsonLd ? <JsonLd data={articlesListJsonLd} /> : null}
       <PublicPageHero
         aside={
           <div className="inline-flex items-center gap-3 rounded-2xl border border-hero-border bg-hero-foreground/10 px-5 py-3.5 backdrop-blur-md">

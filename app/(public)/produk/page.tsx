@@ -2,6 +2,7 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { ArrowLeft, ArrowRight, Package, Search, X } from "lucide-react"
 
+import { JsonLd } from "@/components/json-ld"
 import {
   MotionStagger,
   MotionStaggerItem,
@@ -9,6 +10,12 @@ import {
 import { PublicPageHero } from "@/components/public-page-hero"
 import { getCompanyProfile } from "@/lib/company"
 import { getPublicProducts } from "@/lib/products"
+import {
+  buildItemListJsonLd,
+  buildOrganizationJsonLd,
+  buildProductJsonLd,
+} from "@/lib/seo"
+import { getSiteUrl } from "@/lib/site"
 
 import { ProductCard } from "./_components/product-card"
 
@@ -61,6 +68,22 @@ export default async function ProductsPage({
   ])
   const name = profile.name || "CompCTHI"
   const pageCount = Math.max(1, Math.ceil(result.total / 12))
+  const siteUrl = getSiteUrl()
+  const organizationJsonLd = buildOrganizationJsonLd({ profile, siteUrl })
+  const productsListJsonLd = result.data.length
+    ? buildItemListJsonLd({
+        name: `Katalog Produk ${name}`,
+        url: new URL("/produk", siteUrl).toString(),
+        items: result.data.map((product) =>
+          buildProductJsonLd({
+            product,
+            companyName: name,
+            siteUrl,
+            includeContext: false,
+          })
+        ),
+      })
+    : null
 
   function pageHref(targetPage: number) {
     const query = new URLSearchParams()
@@ -72,6 +95,8 @@ export default async function ProductsPage({
 
   return (
     <main className="w-full min-w-0 flex-1">
+      <JsonLd data={organizationJsonLd} />
+      {productsListJsonLd ? <JsonLd data={productsListJsonLd} /> : null}
       <PublicPageHero
         aside={
           <div className="inline-flex items-center gap-3 rounded-2xl border border-hero-border bg-hero-foreground/10 px-5 py-3.5 backdrop-blur-md">

@@ -166,11 +166,13 @@ export function AdminSidebar({
               </SidebarMenuButton>
             </SidebarMenuItem>
 
-            <NavMainGroup
-              isGroupActive={isCompanyProfileActive}
-              item={companyProfileNav}
-              pathname={pathname}
-            />
+            {staff.role === "super_admin" ? (
+              <NavMainGroup
+                isGroupActive={isCompanyProfileActive}
+                item={companyProfileNav}
+                pathname={pathname}
+              />
+            ) : null}
 
             {staff.role === "super_admin" ? (
               <SidebarMenuItem>
